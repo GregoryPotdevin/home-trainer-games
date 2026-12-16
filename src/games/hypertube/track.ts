@@ -32,6 +32,23 @@ export interface BoostZone {
   centerPos: THREE.Vector3;
 }
 
+export type CornerSeverity = 'none' | 'medium' | 'tight';
+
+export interface CornerLookahead {
+  /** Maximum |curvature| encountered in the upcoming/current corner */
+  maxCurvature: number;
+  /** Signed turn direction: -1 = left turn, +1 = right turn, 0 = straight */
+  direction: -1 | 0 | 1;
+  /** Distance in world units until corner entry (0 if currently inside) */
+  distanceUnits: number;
+  /** Recommended safe speed in km/h (999+ on straights/gentle bends) */
+  safeSpeedKmh: number;
+  /** Corner severity tier */
+  severity: CornerSeverity;
+  /** True when the craft is currently inside the corner's active zone */
+  inCorner: boolean;
+}
+
 export interface MinimapPoint {
   x: number;
   y: number;
@@ -46,18 +63,40 @@ export interface HyperTubeTrack {
   minimapPoints: MinimapPoint[];
   /** Sample interpolated track frame at any u (wraps cleanly) */
   sample: (u: number, out?: TrackFrame) => TrackFrame;
+  /** Scan ahead (~130-240 units) for upcoming tight/medium corners */
+  getCornerLookahead: (u: number, lookaheadUnits?: number) => CornerLookahead;
   /** Convert track u & lateral offset to 2D minimap [0..100] coordinates */
   toMinimap: (u: number) => MinimapPoint;
   /** Fast check if point is far enough from track centerline (used by city builder) */
   minDistanceToTrack: (x: number, y: number, z: number) => number;
-  /** Animate boost chevron wave pulses */
+  /** Animate boost chevron wave pulses and corner braking warnings */
   update: (timeSec: number) => void;
   dispose: () => void;
 }
 
 export const TRACK_WIDTH = 22;
 export const TUBE_RADIUS = 12.6;
+export const MEDIUM_CURVATURE_THRESHOLD = 0.0056;
+export const TIGHT_CURVATURE_THRESHOLD = 0.0085;
 const SAMPLE_COUNT = 720;
+
+/**
+ * Map absolute horizontal track curvature (rad/unit) to safe cornering speed (km/h):
+ * - Straights / gentle bends (<= 0.0054): 999 km/h (mash watts freely!)
+ * - Medium bends (0.0056..0.0084): ~730-800 km/h
+ * - Tight corners / hairpins (>= 0.0085): ~540-600 km/h
+ */
+export function curvatureToSafeSpeedKmh(absCurvature: number): number {
+  if (absCurvature <= 0.0054) {
+    return 999;
+  }
+  if (absCurvature < TIGHT_CURVATURE_THRESHOLD) {
+    const t = (absCurvature - 0.0054) / (TIGHT_CURVATURE_THRESHOLD - 0.0054);
+    return Math.round(THREE.MathUtils.lerp(810, 725, t));
+  }
+  const t = THREE.MathUtils.clamp((absCurvature - TIGHT_CURVATURE_THRESHOLD) / 0.006, 0, 1);
+  return Math.round(THREE.MathUtils.lerp(600, 540, t));
+}
 
 interface TubeInterval {
   start: number;
@@ -364,29 +403,90 @@ function createStartBannerTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createCornerWarningTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle translucent crimson warning backing band
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, 'rgba(255, 24, 48, 0)');
+  bg.addColorStop(0.18, 'rgba(255, 28, 52, 0.28)');
+  bg.addColorStop(0.5, 'rgba(255, 62, 34, 0.36)');
+  bg.addColorStop(0.82, 'rgba(255, 28, 52, 0.28)');
+  bg.addColorStop(1, 'rgba(255, 24, 48, 0)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Top & bottom amber hazard stripes
+  ctx.fillStyle = '#ff9f1c';
+  ctx.shadowColor = '#ff3838';
+  ctx.shadowBlur = 12;
+  ctx.fillRect(8, 22, w - 16, 12);
+  ctx.fillRect(8, h - 34, w - 16, 12);
+
+  // Sharp crimson-red + amber braking warning chevrons pointing toward apex turn direction
+  const drawWarnChevron = (xOff: number, lineWidth: number, color: string, blur: number) => {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.shadowColor = '#ff1e38';
+    ctx.shadowBlur = blur;
+    ctx.beginPath();
+    ctx.moveTo(xOff, 52);
+    ctx.lineTo(xOff + 68, 128);
+    ctx.lineTo(xOff, 204);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  drawWarnChevron(26, 30, 'rgba(255, 24, 50, 0.72)', 24);
+  drawWarnChevron(98, 30, 'rgba(255, 24, 50, 0.72)', 24);
+  drawWarnChevron(166, 26, 'rgba(255, 130, 20, 0.65)', 20);
+
+  drawWarnChevron(26, 18, '#ff2640', 12);
+  drawWarnChevron(98, 18, '#ff5522', 12);
+  drawWarnChevron(166, 15, '#ffaa22', 10);
+
+  drawWarnChevron(26, 7, '#ffe8d6', 4);
+  drawWarnChevron(98, 7, '#fff2c2', 4);
+  drawWarnChevron(166, 6, '#fff8d6', 4);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function createControlPoints(): THREE.Vector3[] {
-  // Dramatic elevated closed-loop skyline circuit (~3050 units long)
+  // Dramatic elevated closed-loop skyline circuit (~3010 units long)
   // Designed so you start heading -Z into a sweeping left banked glass tube curve
-  // with visible upcoming tube curves snaking across the twilight skyline!
+  // with visible upcoming tube curves snaking across the twilight skyline,
+  // plus 5-6 distinct tight skill-cornering hairpins distributed across the lap!
   return [
     new THREE.Vector3(0, 48, 0),          // 0: Start/Finish straight heading -Z
     new THREE.Vector3(-8, 49, -155),      // 1: Entering iconic sweeping left glass tube curve
     new THREE.Vector3(-88, 54, -305),     // 2: Sweeping left apex (visible tube ahead!)
     new THREE.Vector3(-235, 62, -390),    // 3: Long sweeping arc toward skyline
-    new THREE.Vector3(-395, 76, -370),    // 4: Climbing skyline sweep (+grade!)
-    new THREE.Vector3(-515, 94, -265),    // 5: High-altitude climb crest
-    new THREE.Vector3(-555, 102, -105),   // 6: Skybridge summit vista
-    new THREE.Vector3(-485, 96, 55),      // 7: Swooping banked descent entry
+    new THREE.Vector3(-420, 76, -395),    // 4: Pushing deeper into skyline climb (+grade!)
+    new THREE.Vector3(-485, 92, -285),    // 5: Tight skyline hairpin LEFT (high altitude!)
+    new THREE.Vector3(-565, 102, -135),   // 6: Skybridge summit vista
+    new THREE.Vector3(-495, 96, 45),      // 7: Swooping banked descent entry
     new THREE.Vector3(-360, 74, 155),     // 8: Fast banked drop (-grade!)
-    new THREE.Vector3(-235, 48, 120),     // 9: Diving inner city canyon S-bend
-    new THREE.Vector3(-155, 36, 225),     // 10: Low-altitude neon billboard trench
-    new THREE.Vector3(-210, 38, 385),     // 11: Wide glowing glass carousel turn
+    new THREE.Vector3(-235, 48, 120),     // 9: Diving inner city canyon S-bend LEFT
+    new THREE.Vector3(-155, 36, 225),     // 10: Low-altitude neon billboard trench hairpin RIGHT
+    new THREE.Vector3(-210, 38, 385),     // 11: Wide glowing glass carousel turn LEFT
     new THREE.Vector3(-85, 44, 515),      // 12: Sweeping back-stretch acceleration
     new THREE.Vector3(95, 58, 520),       // 13: Mid-circuit climb
     new THREE.Vector3(245, 74, 420),      // 14: High banked right overpass
     new THREE.Vector3(295, 70, 250),      // 15: Fast flowing downhill chicane
-    new THREE.Vector3(195, 54, 130),      // 16: Final glass tube banked swoop
-    new THREE.Vector3(70, 47, 150),       // 17: Final corner exit onto main straight
+    new THREE.Vector3(195, 54, 130),      // 16: Final glass tube banked swoop LEFT
+    new THREE.Vector3(70, 47, 150),       // 17: Final tight chicane RIGHT onto main straight
     new THREE.Vector3(8, 48, 95),         // 18: Aligning cleanly to Start/Finish
   ];
 }
@@ -858,21 +958,19 @@ export function createHyperTubeTrack(): HyperTubeTrack {
   const deckBoostTex = createDeckBoostTexture();
   disposables.push(chevronTex, deckBoostTex);
 
-  // Strategically placed so the very first sweeping glass tube curve (u=0.055) shows the
-  // iconic glowing orange chevrons along the curved outer wall just like hypertube.jpg!
+  // Strategically placed on straights & tight-corner exits so the opening sweeping glass tube
+  // (u=0.055) keeps the iconic orange chevrons and clean apex exits immediately reward boosting!
   const boostZoneSpecs: Array<{ u: number; wallSide: -1 | 0 | 1 }> = [
     { u: 0.055, wallSide: 1 },
     { u: 0.135, wallSide: 1 },
-    { u: 0.225, wallSide: -1 },
-    { u: 0.315, wallSide: 0 },
-    { u: 0.405, wallSide: 1 },
-    { u: 0.495, wallSide: -1 },
-    { u: 0.585, wallSide: 1 },
-    { u: 0.675, wallSide: 0 },
-    { u: 0.765, wallSide: -1 },
-    { u: 0.845, wallSide: 1 },
-    { u: 0.915, wallSide: 0 },
-    { u: 0.968, wallSide: 1 },
+    { u: 0.272, wallSide: -1 },
+    { u: 0.345, wallSide: 0 },
+    { u: 0.402, wallSide: 1 },
+    { u: 0.640, wallSide: -1 },
+    { u: 0.708, wallSide: 0 },
+    { u: 0.775, wallSide: -1 },
+    { u: 0.835, wallSide: 1 },
+    { u: 0.982, wallSide: 0 },
   ];
 
   const chevronGeo = new THREE.PlaneGeometry(5.6, 4.9);
@@ -999,6 +1097,145 @@ export function createHyperTubeTrack(): HyperTubeTrack {
       deckMaterial: deckMat,
       centerPos: centerFrame.position.clone().addScaledVector(centerFrame.up, 4.5),
     });
+  }
+
+  // 5b. 3D Corner Braking Warning Chevrons & Red/Amber Hazard Curbs on Tight Turns
+  const cornerWarningTex = createCornerWarningTexture();
+  const cornerWarnPanelGeo = new THREE.PlaneGeometry(6.8, 3.3);
+  const cornerWarnCurbMat = new THREE.MeshBasicMaterial({
+    color: 0xff3b2f,
+    transparent: true,
+    opacity: 0.92,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  disposables.push(cornerWarningTex, cornerWarnPanelGeo, cornerWarnCurbMat);
+
+  interface CornerWarningZone {
+    materials: THREE.MeshBasicMaterial[];
+  }
+  const cornerWarningZones: CornerWarningZone[] = [];
+
+  // Detect contiguous tight-corner segments (|curvature| >= TIGHT_CURVATURE_THRESHOLD)
+  interface TightCornerSegment {
+    startIdx: number;
+    endIdx: number;
+    peakCurv: number;
+  }
+  const tightSegments: TightCornerSegment[] = [];
+  {
+    let inSeg = false;
+    let segStart = 0;
+    let peakCurv = 0;
+    for (let i = 0; i < SAMPLE_COUNT; i++) {
+      const c = frames[i].curvature;
+      const ac = Math.abs(c);
+      if (ac >= TIGHT_CURVATURE_THRESHOLD) {
+        if (!inSeg) {
+          inSeg = true;
+          segStart = i;
+          peakCurv = c;
+        } else if (Math.sign(c) !== Math.sign(peakCurv)) {
+          // Sign flip inside an S-bend: close previous corner and start next
+          tightSegments.push({ startIdx: segStart, endIdx: i, peakCurv });
+          segStart = i;
+          peakCurv = c;
+        } else if (ac > Math.abs(peakCurv)) {
+          peakCurv = c;
+        }
+      } else if (inSeg) {
+        tightSegments.push({ startIdx: segStart, endIdx: i, peakCurv });
+        inSeg = false;
+      }
+    }
+    if (inSeg) {
+      tightSegments.push({ startIdx: segStart, endIdx: SAMPLE_COUNT - 1, peakCurv });
+    }
+  }
+
+  // Merge adjacent tight segments with same sign separated by <= 18 samples (double-apex hairpins)
+  const mergedTightSegments: TightCornerSegment[] = [];
+  for (let i = 0; i < tightSegments.length; i++) {
+    const seg = tightSegments[i];
+    const prev = mergedTightSegments[mergedTightSegments.length - 1];
+    if (
+      prev &&
+      Math.sign(prev.peakCurv) === Math.sign(seg.peakCurv) &&
+      seg.startIdx - prev.endIdx <= 18
+    ) {
+      prev.endIdx = seg.endIdx;
+      if (Math.abs(seg.peakCurv) > Math.abs(prev.peakCurv)) {
+        prev.peakCurv = seg.peakCurv;
+      }
+    } else {
+      mergedTightSegments.push({ ...seg });
+    }
+  }
+
+  for (let sIdx = 0; sIdx < mergedTightSegments.length; sIdx++) {
+    const seg = mergedTightSegments[sIdx];
+    // Turning LEFT (curvature < 0) => outer guardrail is RIGHT (+1); turning RIGHT => outer is LEFT (-1)
+    const outerSide: -1 | 1 = seg.peakCurv < 0 ? 1 : -1;
+    // Start visual braking chevrons ~15 samples (~63 units) BEFORE corner entry through corner exit
+    const warnStart = Math.max(0, seg.startIdx - 15);
+    const warnEnd = Math.min(SAMPLE_COUNT - 1, seg.endIdx + 3);
+    const zoneMats: THREE.MeshBasicMaterial[] = [];
+
+    // Glowing red/amber outer guardrail hazard strip along braking + corner zone
+    const curbProfile = [
+      { x: outerSide * (halfW - 0.12), y: 1.55, v: 0 },
+      { x: outerSide * (halfW + 0.35), y: 2.52, v: 1 },
+    ];
+    if (warnEnd > warnStart + 1) {
+      const curbGeo = buildIntervalProfileGeometry(frames, warnStart, warnEnd, curbProfile, 12, length);
+      disposables.push(curbGeo);
+      const curbMesh = new THREE.Mesh(curbGeo, cornerWarnCurbMat);
+      curbMesh.renderOrder = 3;
+      group.add(curbMesh);
+    }
+
+    // Place glowing red/amber braking warning chevron billboards spaced every 3 samples along outer wall
+    let panelIdx = 0;
+    for (let idx = warnStart; idx <= warnEnd; idx += 3) {
+      const f = frames[idx % SAMPLE_COUNT];
+      // Blend from amber on early braking approach to intense crimson red at apex
+      const approachFrac = THREE.MathUtils.clamp((idx - warnStart) / Math.max(1, warnEnd - warnStart), 0, 1);
+      const col = new THREE.Color().setHex(0xff8c1a).lerp(new THREE.Color(0xff2036), approachFrac);
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: cornerWarningTex,
+        color: col,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      });
+      disposables.push(mat);
+      zoneMats.push(mat);
+
+      const mesh = new THREE.Mesh(cornerWarnPanelGeo, mat);
+      const wallR = halfW + 0.22;
+      mesh.position
+        .copy(f.position)
+        .addScaledVector(f.right, outerSide * wallR)
+        .addScaledVector(f.up, 3.65);
+
+      const inward = f.right.clone().multiplyScalar(-outerSide);
+      const wallUp = f.up.clone().addScaledVector(inward, 0.16).normalize();
+      const forward = f.tangent.clone().normalize();
+      const normal = new THREE.Vector3().crossVectors(forward, wallUp).normalize();
+      const basis = new THREE.Matrix4().makeBasis(forward, wallUp, normal);
+      mesh.quaternion.setFromRotationMatrix(basis);
+      mesh.renderOrder = 3;
+      group.add(mesh);
+      panelIdx += 1;
+    }
+
+    if (panelIdx > 0) {
+      cornerWarningZones.push({ materials: zoneMats });
+    }
   }
 
   // 6. Start / Finish Holographic Archway at u = 0
@@ -1128,6 +1365,102 @@ export function createHyperTubeTrack(): HyperTubeTrack {
     return res;
   };
 
+  const unitsPerSample = length / SAMPLE_COUNT;
+
+  const getCornerLookahead = (u: number, lookaheadUnits = 235): CornerLookahead => {
+    const wu = wrapU(u);
+    const baseIdx = Math.floor(wu * SAMPLE_COUNT) % SAMPLE_COUNT;
+    const maxSteps = Math.max(1, Math.round(lookaheadUnits / unitsPerSample));
+    const currentCurv = frames[baseIdx].curvature;
+    const currentAbs = Math.abs(currentCurv);
+
+    // 1. If already inside a tight corner, report its remaining peak until curvature eases
+    if (currentAbs >= 0.0072) {
+      const curDir: -1 | 1 = currentCurv < 0 ? -1 : 1;
+      let peakAbs = currentAbs;
+      for (let s = 1; s <= Math.min(26, maxSteps); s++) {
+        const c = frames[(baseIdx + s) % SAMPLE_COUNT].curvature;
+        if (Math.sign(c) !== curDir || Math.abs(c) < 0.005) break;
+        if (Math.abs(c) > peakAbs) peakAbs = Math.abs(c);
+      }
+      const isTight = peakAbs >= TIGHT_CURVATURE_THRESHOLD;
+      return {
+        maxCurvature: peakAbs,
+        direction: curDir,
+        distanceUnits: 0,
+        safeSpeedKmh: curvatureToSafeSpeedKmh(peakAbs),
+        severity: isTight ? 'tight' : 'medium',
+        inCorner: true,
+      };
+    }
+
+    // 2. Scan ahead for the earliest upcoming tight corner within lookaheadUnits
+    let tightEntryStep = -1;
+    let tightDir: -1 | 0 | 1 = 0;
+    let tightPeakAbs = 0;
+
+    let medBestAbs = 0;
+    let medEntryStep = -1;
+    let medDir: -1 | 0 | 1 = 0;
+
+    for (let s = 1; s <= maxSteps; s++) {
+      const c = frames[(baseIdx + s) % SAMPLE_COUNT].curvature;
+      const ac = Math.abs(c);
+
+      if (ac >= TIGHT_CURVATURE_THRESHOLD) {
+        if (tightEntryStep === -1) {
+          tightEntryStep = s;
+          tightDir = c < 0 ? -1 : 1;
+          tightPeakAbs = ac;
+          // Scan slightly further through this corner's apex so target safe speed stays stable
+          for (let k = s + 1; k <= s + 22; k++) {
+            const ck = frames[(baseIdx + k) % SAMPLE_COUNT].curvature;
+            if (Math.sign(ck) !== tightDir || Math.abs(ck) < 0.0065) break;
+            if (Math.abs(ck) > tightPeakAbs) tightPeakAbs = Math.abs(ck);
+          }
+          break;
+        }
+      } else if (ac >= MEDIUM_CURVATURE_THRESHOLD && s <= Math.round(180 / unitsPerSample)) {
+        if (ac > medBestAbs) {
+          medBestAbs = ac;
+          medEntryStep = s;
+          medDir = c < 0 ? -1 : 1;
+        }
+      }
+    }
+
+    if (tightEntryStep !== -1) {
+      return {
+        maxCurvature: tightPeakAbs,
+        direction: tightDir,
+        distanceUnits: tightEntryStep * unitsPerSample,
+        safeSpeedKmh: curvatureToSafeSpeedKmh(tightPeakAbs),
+        severity: 'tight',
+        inCorner: false,
+      };
+    }
+
+    if (medEntryStep !== -1) {
+      return {
+        maxCurvature: medBestAbs,
+        direction: medDir,
+        distanceUnits: medEntryStep * unitsPerSample,
+        safeSpeedKmh: curvatureToSafeSpeedKmh(medBestAbs),
+        severity: 'medium',
+        inCorner: false,
+      };
+    }
+
+    return {
+      maxCurvature: currentAbs,
+      direction: 0,
+      distanceUnits: lookaheadUnits,
+      safeSpeedKmh: 999,
+      severity: 'none',
+      inCorner: false,
+    };
+  };
+
   const tmpSamplePos = new THREE.Vector3();
   const toMinimap = (u: number): MinimapPoint => {
     const wu = wrapU(u);
@@ -1164,6 +1497,16 @@ export function createHyperTubeTrack(): HyperTubeTrack {
       }
       zone.deckMaterial.opacity = 0.68 + 0.28 * (0.5 + 0.5 * Math.sin(timeSec * 5.2 - z));
     }
+
+    // Urgent crimson/amber sequential strobe along tight-corner braking chevrons
+    cornerWarnCurbMat.opacity = 0.72 + 0.26 * (0.5 + 0.5 * Math.sin(timeSec * 10.5));
+    for (let z = 0; z < cornerWarningZones.length; z++) {
+      const mats = cornerWarningZones[z].materials;
+      for (let p = 0; p < mats.length; p++) {
+        const phase = timeSec * 11.0 - p * 0.75 - z * 0.9;
+        mats[p].opacity = 0.45 + 0.55 * Math.pow(0.5 + 0.5 * Math.sin(phase), 2);
+      }
+    }
   };
 
   const dispose = () => {
@@ -1180,6 +1523,7 @@ export function createHyperTubeTrack(): HyperTubeTrack {
     boostZones,
     minimapPoints,
     sample,
+    getCornerLookahead,
     toMinimap,
     minDistanceToTrack,
     update,

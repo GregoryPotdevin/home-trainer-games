@@ -19,13 +19,10 @@ interface GameLauncherProps {
   onOpenTrainerModal: () => void;
 }
 
-const UPCOMING_WAVE_2 = [
-  'SynthPedal 3D (Guitar Hero)',
-  'Watt Survivors 3D (Vampire Survivors)',
-  'StarWatt 3D (Star Fox)',
+const UPCOMING_WAVE_3 = [
   'Relic Run 3D (Temple Run)',
   'Watt Bastion 3D (Tower Defense)',
-  'SkyCourier 3D (Crazy Taxi)',
+  'SkyCourier 3D (Crazy Taxi / Ghibli)',
   'PedalTris 3D (Tetris Effect)',
 ];
 
@@ -184,10 +181,10 @@ export function GameLauncher({
           })}
         </section>
 
-        <section className="upcoming-section" aria-label="Prochaines vagues">
-          <h2>Bientôt dans le même launcher (Vagues 2 &amp; 3)</h2>
+        <section className="upcoming-section" aria-label="Prochaine vague">
+          <h2>Bientôt dans le même launcher (Vague 3)</h2>
           <div className="upcoming-row">
-            {UPCOMING_WAVE_2.map((label) => (
+            {UPCOMING_WAVE_3.map((label) => (
               <span key={label} className="upcoming-chip">
                 {label}
               </span>

@@ -1,4 +1,12 @@
-export type GameId = 'aeroglide' | 'wattbreaker' | 'hypertube';
+export type GameId =
+  | 'aeroglide'
+  | 'wattbreaker'
+  | 'hypertube'
+  | 'synthpedal'
+  | 'wattsurvivors'
+  | 'starwatt'
+  | 'etoilenoel'
+  | 'bouleaneige';
 
 export interface RiderProfile {
   /** Functional Threshold Power in Watts (used to normalize difficulty across riders) */

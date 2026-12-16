@@ -29,6 +29,16 @@ export interface FinishSummary {
   nextRaceCountdownSec: number;
 }
 
+export interface CornerWarningHud {
+  active: boolean;
+  direction: -1 | 0 | 1;
+  severity: 'none' | 'medium' | 'tight';
+  safeSpeedKmh: number;
+  distanceUnits: number;
+  inCorner: boolean;
+  overspeed: boolean;
+}
+
 export interface HudState {
   lap: number;
   totalLaps: number;
@@ -44,15 +54,23 @@ export interface HudState {
   boostActive: number; // 0..1
   slipstreamActive: number; // 0..1
   inBoostCadenceZone: boolean;
+  hullShield: number; // 0..100
+  shieldOverloadSec: number; // > 0 during emergency cap
+  wallScrapeSide: -1 | 0 | 1;
+  wallScrapeIntensity: number; // 0..1
+  laneNormalized: number; // -1..+1 relative to wall limit
+  cornerWarning: CornerWarningHud;
   standings: StandingEntry[];
   minimapDots: MinimapRacerDot[];
   score: number;
   finishSummary: FinishSummary | null;
 }
 
+export type BannerVariant = 'boost' | 'lap' | 'slipstream' | 'hint' | 'apex' | 'danger';
+
 export interface HyperTubeHud {
   update: (state: HudState) => void;
-  showBanner: (title: string, subtitle: string, variant: 'boost' | 'lap' | 'slipstream' | 'hint', durationMs?: number) => void;
+  showBanner: (title: string, subtitle: string, variant: BannerVariant, durationMs?: number) => void;
   dispose: () => void;
 }
 
@@ -390,6 +408,90 @@ const HUD_STYLES = /* css */ `
     box-shadow: 0 0 14px rgba(255, 130, 30, 0.55);
   }
 
+  /* Hull Shield Integrity Bar inside bottom-left telemetry cluster */
+  .ht-shield-wrap {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(110, 225, 255, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ht-shield-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: #9ae8ff;
+  }
+
+  .ht-shield-pct {
+    font-size: 12px;
+    font-weight: 800;
+    color: #70f8ff;
+  }
+
+  .ht-shield-track {
+    position: relative;
+    height: 9px;
+    border-radius: 3px;
+    background: rgba(8, 20, 38, 0.9);
+    border: 1px solid rgba(90, 225, 255, 0.42);
+    overflow: hidden;
+  }
+
+  .ht-shield-fill {
+    height: 100%;
+    width: 100%;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #0ea5e9, #38bdf8, #70f8ff);
+    box-shadow: 0 0 10px rgba(72, 232, 255, 0.65);
+    transition: width 70ms linear, background 150ms ease;
+  }
+
+  .ht-shield-wrap.state-amber .ht-shield-pct {
+    color: #fbbf24;
+  }
+
+  .ht-shield-wrap.state-amber .ht-shield-track {
+    border-color: rgba(251, 191, 36, 0.65);
+  }
+
+  .ht-shield-wrap.state-amber .ht-shield-fill {
+    background: linear-gradient(90deg, #d97706, #f59e0b, #fde047);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+  }
+
+  @keyframes htPulseDanger {
+    0%, 100% {
+      opacity: 1;
+      box-shadow: 0 0 16px rgba(255, 42, 68, 0.85);
+    }
+    50% {
+      opacity: 0.65;
+      box-shadow: 0 0 6px rgba(255, 42, 68, 0.35);
+    }
+  }
+
+  .ht-shield-wrap.state-danger .ht-shield-header,
+  .ht-shield-wrap.state-danger .ht-shield-pct {
+    color: #ff5b6e;
+    text-shadow: 0 0 10px rgba(255, 40, 65, 0.9);
+  }
+
+  .ht-shield-wrap.state-danger .ht-shield-track {
+    border-color: #ff3b54;
+    animation: htPulseDanger 0.55s ease-in-out infinite;
+  }
+
+  .ht-shield-wrap.state-danger .ht-shield-fill {
+    background: linear-gradient(90deg, #b91c1c, #ef4444, #ff6b6b);
+    box-shadow: 0 0 14px rgba(255, 45, 70, 0.95);
+  }
+
   /* Bottom-Right: Kinetic Speedometer + Curved Boost Arc */
   .ht-bottom-right {
     position: absolute;
@@ -434,6 +536,11 @@ const HUD_STYLES = /* css */ `
     text-shadow: 0 0 26px rgba(255, 132, 36, 0.95), 0 0 10px rgba(100, 245, 255, 0.8);
   }
 
+  .ht-bottom-right.is-overload .ht-speed-val {
+    color: #ff6b7a;
+    text-shadow: 0 0 22px rgba(255, 36, 62, 0.95);
+  }
+
   .ht-speed-unit {
     font-size: 13px;
     font-weight: 800;
@@ -457,10 +564,200 @@ const HUD_STYLES = /* css */ `
     text-shadow: 0 0 10px rgba(255, 130, 30, 0.95);
   }
 
-  /* Center Dramatic Event Banner (below top-52px shell bar!) */
+  .ht-bottom-right.is-overload .ht-boost-tag {
+    color: #ff5b6e;
+    text-shadow: 0 0 10px rgba(255, 36, 62, 0.95);
+  }
+
+  /* Top-Center: Upcoming Corner Warning & Live Grip / Drift Meter (below 52px shell bar) */
+  .ht-corner-hud {
+    position: absolute;
+    top: 64px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-6px);
+    min-width: 310px;
+    padding: 8px 16px 9px;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(8, 20, 40, 0.86), rgba(6, 14, 28, 0.78));
+    border: 1px solid rgba(100, 220, 255, 0.42);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 6px 26px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    transition: opacity 150ms ease, transform 180ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    pointer-events: none;
+  }
+
+  .ht-corner-hud.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  .ht-corner-hud.is-safe {
+    border-color: rgba(52, 211, 153, 0.75);
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.3);
+  }
+
+  .ht-corner-hud.is-overspeed {
+    border-color: rgba(255, 58, 78, 0.9);
+    box-shadow: 0 0 28px rgba(255, 38, 62, 0.5);
+  }
+
+  .ht-corner-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .ht-corner-dir {
+    font-size: 14px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.1em;
+    color: #fff3d4;
+    text-shadow: 0 0 12px rgba(255, 160, 48, 0.75);
+    white-space: nowrap;
+  }
+
+  .ht-corner-hud.is-overspeed .ht-corner-dir {
+    color: #ff6b7a;
+    text-shadow: 0 0 14px rgba(255, 42, 68, 0.95);
+  }
+
+  .ht-corner-hud.is-safe .ht-corner-dir {
+    color: #6ee7b7;
+    text-shadow: 0 0 12px rgba(52, 211, 153, 0.8);
+  }
+
+  .ht-corner-target {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(16, 36, 64, 0.85);
+    border: 1px solid rgba(120, 220, 255, 0.35);
+    color: #d0f4ff;
+    white-space: nowrap;
+  }
+
+  .ht-corner-hud.is-safe .ht-corner-target {
+    background: rgba(6, 78, 59, 0.65);
+    border-color: #34d399;
+    color: #a7f3d0;
+  }
+
+  .ht-corner-hud.is-overspeed .ht-corner-target {
+    background: rgba(127, 29, 29, 0.75);
+    border-color: #ff4558;
+    color: #ffd5da;
+  }
+
+  .ht-grip-wrap {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .ht-grip-track {
+    position: relative;
+    height: 9px;
+    border-radius: 4px;
+    background: rgba(10, 22, 42, 0.92);
+    border: 1px solid rgba(110, 210, 255, 0.3);
+    overflow: hidden;
+  }
+
+  /* Red danger guardrail edges on both ends of the track width */
+  .ht-grip-wall-left,
+  .ht-grip-wall-right {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 14%;
+    background: linear-gradient(90deg, rgba(255, 42, 68, 0.85), rgba(255, 42, 68, 0.12));
+  }
+
+  .ht-grip-wall-left {
+    left: 0;
+  }
+
+  .ht-grip-wall-right {
+    right: 0;
+    background: linear-gradient(270deg, rgba(255, 42, 68, 0.85), rgba(255, 42, 68, 0.12));
+  }
+
+  .ht-grip-apex-zone {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    width: 24%;
+    left: 38%;
+    border-radius: 3px;
+    background: rgba(52, 211, 153, 0.32);
+    border: 1px solid rgba(52, 211, 153, 0.65);
+    transition: left 120ms ease;
+  }
+
+  .ht-grip-needle {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 6px;
+    left: 50%;
+    border-radius: 3px;
+    background: #70f8ff;
+    box-shadow: 0 0 10px #70f8ff, 0 0 4px #ffffff;
+    transform: translateX(-50%);
+    transition: background 90ms ease, box-shadow 90ms ease;
+  }
+
+  .ht-grip-needle.is-drifting {
+    background: #fbbf24;
+    box-shadow: 0 0 12px #f59e0b;
+  }
+
+  .ht-grip-needle.is-scraping {
+    background: #ff334b;
+    box-shadow: 0 0 16px #ff223a, 0 0 6px #ffffff;
+  }
+
+  .ht-grip-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    color: rgba(165, 224, 248, 0.78);
+  }
+
+  .ht-grip-status {
+    color: #9be8ff;
+  }
+
+  .ht-corner-hud.is-overspeed .ht-grip-status {
+    color: #ff808e;
+  }
+
+  .ht-corner-hud.is-safe .ht-grip-status {
+    color: #6ee7b7;
+  }
+
+  /* Subtle viewport-edge crimson damage vignette when scraping wall or overloaded */
+  .ht-damage-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(255, 20, 42, 0) 56%, rgba(255, 24, 48, 0.55) 100%);
+    transition: opacity 80ms linear;
+  }
+
+  /* Center Dramatic Event Banner (positioned cleanly below the top-center Corner HUD!) */
   .ht-banner {
     position: absolute;
-    top: 74px;
+    top: 158px;
     left: 50%;
     transform: translateX(-50%) scale(0.92);
     opacity: 0;
@@ -489,6 +786,20 @@ const HUD_STYLES = /* css */ `
     border-top: 2px solid #70f8ff;
     border-bottom: 2px solid #70f8ff;
     box-shadow: 0 0 28px rgba(72, 230, 255, 0.42);
+  }
+
+  .ht-banner.variant-apex {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.18), rgba(52, 211, 153, 0.42), rgba(16, 185, 129, 0.18));
+    border-top: 2px solid #34d399;
+    border-bottom: 2px solid #34d399;
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.5);
+  }
+
+  .ht-banner.variant-danger {
+    background: linear-gradient(90deg, rgba(185, 28, 28, 0.28), rgba(239, 68, 68, 0.54), rgba(185, 28, 28, 0.28));
+    border-top: 2px solid #ff4558;
+    border-bottom: 2px solid #ff4558;
+    box-shadow: 0 0 34px rgba(255, 36, 62, 0.65);
   }
 
   .ht-banner.variant-slipstream {
@@ -522,7 +833,7 @@ const HUD_STYLES = /* css */ `
   /* Slipstream persistent live edge indicator */
   .ht-slip-pill {
     position: absolute;
-    top: 144px;
+    top: 226px;
     left: 50%;
     transform: translateX(-50%);
     padding: 4px 14px;
@@ -669,6 +980,8 @@ export function createHyperTubeHud(
       .join(' ') + ' Z';
 
   root.innerHTML = `
+    <div class="ht-damage-vignette"></div>
+
     <div class="ht-standings">
       <div class="ht-standings-list"></div>
       <div class="ht-score-pill ht-mono">SCORE <span class="ht-score-val">0</span></div>
@@ -688,6 +1001,26 @@ export function createHyperTubeHud(
         </span>
       </div>
       <div class="ht-grade-chip ht-mono">FLAT 0.0%</div>
+    </div>
+
+    <div class="ht-corner-hud">
+      <div class="ht-corner-top-row">
+        <div class="ht-corner-dir">◀ VIRAGE SERRÉ</div>
+        <div class="ht-corner-target ht-mono">CIBLE ≤ 580 KM/H</div>
+      </div>
+      <div class="ht-grip-wrap">
+        <div class="ht-grip-track">
+          <div class="ht-grip-wall-left"></div>
+          <div class="ht-grip-wall-right"></div>
+          <div class="ht-grip-apex-zone"></div>
+          <div class="ht-grip-needle"></div>
+        </div>
+        <div class="ht-grip-labels">
+          <span>MUR G</span>
+          <span class="ht-grip-status">GRIP / DRIFT</span>
+          <span>MUR D</span>
+        </div>
+      </div>
     </div>
 
     <div class="ht-banner">
@@ -729,6 +1062,15 @@ export function createHyperTubeHud(
           <div class="ht-cadence-label-row">
             <span>BOOST CADENCE ZONE</span>
             <span class="ht-cadence-status">90+ RPM</span>
+          </div>
+        </div>
+        <div class="ht-shield-wrap">
+          <div class="ht-shield-header">
+            <span>SHIELD</span>
+            <span class="ht-shield-pct ht-mono">100%</span>
+          </div>
+          <div class="ht-shield-track">
+            <div class="ht-shield-fill" style="width: 100%"></div>
           </div>
         </div>
       </div>
@@ -808,6 +1150,7 @@ export function createHyperTubeHud(
 
   container.appendChild(root);
 
+  const damageVignetteEl = root.querySelector('.ht-damage-vignette') as HTMLElement;
   const standingsListEl = root.querySelector('.ht-standings-list') as HTMLElement;
   const scoreValEl = root.querySelector('.ht-score-val') as HTMLElement;
   const gpLabelEl = root.querySelector('.ht-gp-label') as HTMLElement;
@@ -817,11 +1160,22 @@ export function createHyperTubeHud(
   const posTotalEl = root.querySelector('.ht-pos-total') as HTMLElement;
   const gradeChipEl = root.querySelector('.ht-grade-chip') as HTMLElement;
 
+  const cornerHudEl = root.querySelector('.ht-corner-hud') as HTMLElement;
+  const cornerDirEl = root.querySelector('.ht-corner-dir') as HTMLElement;
+  const cornerTargetEl = root.querySelector('.ht-corner-target') as HTMLElement;
+  const gripApexZoneEl = root.querySelector('.ht-grip-apex-zone') as HTMLElement;
+  const gripNeedleEl = root.querySelector('.ht-grip-needle') as HTMLElement;
+  const gripStatusEl = root.querySelector('.ht-grip-status') as HTMLElement;
+
   const wattsValEl = root.querySelector('.ht-watts-val') as HTMLElement;
   const rpmValEl = root.querySelector('.ht-rpm-val') as HTMLElement;
   const cadenceWrapEl = root.querySelector('.ht-cadence-zone-wrap') as HTMLElement;
   const cadenceNeedleEl = root.querySelector('.ht-cadence-needle') as HTMLElement;
   const cadenceStatusEl = root.querySelector('.ht-cadence-status') as HTMLElement;
+
+  const shieldWrapEl = root.querySelector('.ht-shield-wrap') as HTMLElement;
+  const shieldPctEl = root.querySelector('.ht-shield-pct') as HTMLElement;
+  const shieldFillEl = root.querySelector('.ht-shield-fill') as HTMLElement;
 
   const bottomRightEl = root.querySelector('.ht-bottom-right') as HTMLElement;
   const speedValEl = root.querySelector('.ht-speed-val') as HTMLElement;
@@ -867,7 +1221,7 @@ export function createHyperTubeHud(
   const showBanner = (
     title: string,
     subtitle: string,
-    variant: 'boost' | 'lap' | 'slipstream' | 'hint',
+    variant: BannerVariant,
     durationMs = 1900
   ) => {
     if (bannerTimeout !== null) {
@@ -922,7 +1276,67 @@ export function createHyperTubeHud(
       gradeChipEl.className = 'ht-grade-chip ht-mono';
     }
 
-    // 3. Bottom-Left Telemetry + Cadence Boost Zone
+    // 2b. Top-Center Upcoming Corner Warning & Live Grip / Drift Meter
+    const cw = state.cornerWarning;
+    const isScraping = state.wallScrapeSide !== 0 && state.wallScrapeIntensity > 0.05;
+    const showCornerHud = !state.finishSummary && (cw.active || isScraping);
+
+    if (showCornerHud) {
+      const isLeft = cw.direction < 0;
+      const isTight = cw.severity === 'tight';
+      if (isScraping) {
+        cornerDirEl.textContent = '⚠ WALL SCRAPE! -SHIELD';
+      } else if (isTight) {
+        cornerDirEl.textContent = isLeft ? '◀◀ VIRAGE SERRÉ' : 'VIRAGE SERRÉ ▶▶';
+      } else {
+        cornerDirEl.textContent = isLeft ? '◀ COURBE RAPIDE' : 'COURBE RAPIDE ▶';
+      }
+
+      const targetText =
+        cw.safeSpeedKmh < 900 ? `CIBLE ≤ ${Math.round(cw.safeSpeedKmh)} KM/H` : 'GRIP';
+      cornerTargetEl.textContent = targetText;
+
+      const isOverspeed = cw.overspeed || isScraping;
+      cornerHudEl.className = `ht-corner-hud visible ${isOverspeed ? 'is-overspeed' : 'is-safe'}`;
+
+      // Highlight the inner apex target zone on the grip meter (left turn => apex left; right turn => apex right)
+      if (cw.direction < 0) {
+        gripApexZoneEl.style.left = '18%';
+      } else if (cw.direction > 0) {
+        gripApexZoneEl.style.left = '58%';
+      } else {
+        gripApexZoneEl.style.left = '38%';
+      }
+
+      // Live needle position (-1..+1 -> 4%..96%)
+      const clampedLane = Math.max(-1, Math.min(1, state.laneNormalized));
+      const needlePct = 50 + clampedLane * 46;
+      gripNeedleEl.style.left = `${needlePct.toFixed(1)}%`;
+
+      if (isScraping) {
+        gripNeedleEl.className = 'ht-grip-needle is-scraping';
+        gripStatusEl.textContent = 'CONTACT MUR · RALENTIS !';
+      } else if (cw.overspeed) {
+        gripNeedleEl.className = 'ht-grip-needle is-drifting';
+        gripStatusEl.textContent = cw.inCorner ? 'DÉRIVE EXTERNE !' : 'LÈVE LE PIED !';
+      } else {
+        gripNeedleEl.className = 'ht-grip-needle';
+        gripStatusEl.textContent = cw.inCorner ? 'APEX PROPRE ✓' : 'VITESSE OK ✓';
+      }
+    } else {
+      cornerHudEl.classList.remove('visible');
+    }
+
+    // 2c. Damage Vignette (wall scrape or shield overload)
+    const isOverload = state.shieldOverloadSec > 0;
+    const vignetteOpacity = isOverload
+      ? 0.62
+      : isScraping
+        ? Math.min(0.85, 0.38 + state.wallScrapeIntensity * 0.45)
+        : 0;
+    damageVignetteEl.style.opacity = vignetteOpacity.toFixed(2);
+
+    // 3. Bottom-Left Telemetry + Cadence Boost Zone + Hull Shield Bar
     wattsValEl.textContent = String(Math.round(state.powerWatts));
     rpmValEl.textContent = String(Math.round(state.cadenceRpm));
     const rpmFrac = Math.min(1, Math.max(0, state.cadenceRpm / 130));
@@ -934,6 +1348,22 @@ export function createHyperTubeHud(
     } else {
       cadenceWrapEl.classList.remove('is-ready');
       cadenceStatusEl.textContent = '90+ RPM';
+    }
+
+    const shieldClamped = Math.max(0, Math.min(100, state.hullShield));
+    shieldFillEl.style.width = `${shieldClamped.toFixed(1)}%`;
+    if (isOverload) {
+      shieldPctEl.textContent = `OVERLOAD ${state.shieldOverloadSec.toFixed(1)}s`;
+      shieldWrapEl.className = 'ht-shield-wrap state-danger';
+    } else {
+      shieldPctEl.textContent = `${Math.round(shieldClamped)}%`;
+      if (shieldClamped < 35 || isScraping) {
+        shieldWrapEl.className = 'ht-shield-wrap state-danger';
+      } else if (shieldClamped < 65) {
+        shieldWrapEl.className = 'ht-shield-wrap state-amber';
+      } else {
+        shieldWrapEl.className = 'ht-shield-wrap';
+      }
     }
 
     // 4. Bottom-Left Minimap Dots
@@ -956,9 +1386,16 @@ export function createHyperTubeHud(
 
     // 5. Bottom-Right Speedometer + Curved Boost Arc
     speedValEl.textContent = String(Math.round(state.speedKmh));
-    const isBoost = state.boostActive > 0.05;
+    const isBoost = state.boostActive > 0.05 && !isOverload;
     bottomRightEl.classList.toggle('is-boost', isBoost);
-    boostTagEl.textContent = isBoost ? 'HYPER BOOST ACTIVE' : 'HYPER BOOST';
+    bottomRightEl.classList.toggle('is-overload', isOverload);
+    if (isOverload) {
+      boostTagEl.textContent = 'SHIELD OVERLOAD · CAP 380';
+    } else if (isBoost) {
+      boostTagEl.textContent = 'HYPER BOOST ACTIVE';
+    } else {
+      boostTagEl.textContent = 'HYPER BOOST';
+    }
 
     // Arc total dash length ~ 280. Fill combines speed + boost charge cleanly
     const arcFill = isBoost

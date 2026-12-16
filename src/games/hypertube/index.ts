@@ -20,7 +20,9 @@ import {
 } from './racer';
 import {
   createHyperTubeTrack,
+  curvatureToSafeSpeedKmh,
   deltaU,
+  TIGHT_CURVATURE_THRESHOLD,
   TRACK_WIDTH,
   type TrackFrame,
   wrapU,
@@ -31,9 +33,20 @@ const BOOST_CADENCE_THRESHOLD = 90;
 const BOOST_DURATION_SEC = 2.65;
 const FINISH_AUTONEXT_SEC = 8.0;
 
-/** Convert virtual Wipeout km/h into world units/sec along our ~3050-unit circuit */
+// Skill-based cornering & hull shield physics constants
+const WALL_LIMIT = TRACK_WIDTH * 0.5 - 1.15; // 9.85: guardrail clamp limit
+const WALL_SCRAPE_THRESHOLD = TRACK_WIDTH * 0.5 - 1.35; // 9.65: scraping contact zone
+const CLEAN_MAX_LANE = TRACK_WIDTH * 0.34;
+const SHIELD_DRAIN_PER_SEC = 26;
+const SHIELD_REGEN_PER_SEC = 3.5;
+const SHIELD_OVERLOAD_DURATION_SEC = 2.5;
+const SHIELD_OVERLOAD_SPEED_CAP_KMH = 380;
+const SHIELD_REBOOT_PCT = 65;
+const WALL_SCRAPE_AUDIO_COOLDOWN_SEC = 0.32;
+
+/** Convert virtual Wipeout km/h into world units/sec along our ~3010-unit circuit */
 function kmhToUnitsPerSec(kmh: number): number {
-  // At 780 km/h => ~118 units/sec => ~26s per lap => ~78s per 3-lap Grand Prix
+  // At 780 km/h => ~118 units/sec => ~25.5s per lap => ~77s per 3-lap Grand Prix
   return kmh * 0.152;
 }
 
@@ -56,17 +69,17 @@ export const hypertubeGame: GameModule = {
   meta: {
     id: 'hypertube',
     title: 'HyperTube 3D',
-    subtitle: 'Course anti-gravité futuriste dans un tube de verre',
+    subtitle: 'Course anti-gravité technique dans un tube de verre',
     classicInspiration: 'Wipeout / F-Zero GX',
     description:
-      'Fonce à plus de 800 km/h dans un tube de verre suspendu au-dessus d’une mégapole cyberpunk. Tes watts propulsent le vaisseau, une cadence ≥ 90 RPM déclenche les pads Hyper Boost orange, et les montées appliquent du dénivelé FTMS dans les pédales.',
+      'Fonce à plus de 800 km/h dans un tube de verre suspendu au-dessus d’une mégapole cyberpunk. Dose tes watts avant les virages serrés : bourriner projette ton vaisseau dans la glissière avec étincelles, perte de bouclier et freinage brutal, tandis que lever le pied découpe l’apex propre (+300 pts & boost) !',
     previewImage: './previews/hypertube.jpg',
-    workoutType: 'Seuil & Cadence (≥ 90 RPM)',
+    workoutType: 'Intervalles techniques & Cadence (≥ 90 RPM)',
     accentColor: '#38bdf8',
     controlsSummary: {
-      power: 'Propulsion & vitesse de pointe (350 → 950+ km/h) + charge du condensateur Hyper Boost',
-      cadence: 'Zone ≥ 90 RPM (ou sprint) : active l’Hyper Boost (+220 km/h) sur chaque portique orange',
-      resistance: 'Montées & virages relevés à forts G envoyés au Direto XR-T (-2 % à +9 %)',
+      power: 'Plein gaz en ligne droite (800–950+ km/h) · lève le pied avant les virages serrés (≤ 580 km/h) pour éviter le mur & décrocher un Clean Apex (+300 pts, +12 % boost, +10 % shield)',
+      cadence: 'Zone ≥ 90 RPM (ou sprint) : déclenche l’Hyper Boost (+220 km/h) sur chaque portique orange en sortie de virage',
+      resistance: 'Montées & force centrifuge en virages relevés envoyées au Direto XR-T (-2 % à +9 %) + surcharge bouclier si la coque tombe à 0 %',
     },
   },
 
@@ -153,6 +166,7 @@ export const hypertubeGame: GameModule = {
     let playerProgress = 0.004;
     let playerSpeedKmh = 460;
     let playerLaneOffset = 0;
+    let playerLaneVel = 0;
     let playerBankVisual = 0;
     let boostTimer = 0;
     let boostCharge = 0.35;
@@ -160,6 +174,22 @@ export const hypertubeGame: GameModule = {
     let lastZoneTriggerId = -1;
     let lastZoneCooldown = 0;
     let lastHintTime = -999;
+
+    // Hull shield, wall-scrape & Clean Apex cornering state
+    let hullShield = 100;
+    let shieldOverloadTimer = 0;
+    let wallScrapeSide: -1 | 0 | 1 = 0;
+    let wallScrapeIntensity = 0;
+    let wasWallScraping = false;
+    let wallDragTimer = 0;
+    let apexSlingTimer = 0;
+    let wallScrapeAudioCooldown = 0;
+    let wallScrapeBannerCooldown = 0;
+    let inTightCorner = false;
+    let tightCornerDir: -1 | 0 | 1 = 0;
+    let tightCornerTouchedWall = false;
+    let tightCornerDuration = 0;
+    let cleanApexCooldown = 0;
 
     let currentLap = 1;
     let currentRank = 8;
@@ -228,12 +258,28 @@ export const hypertubeGame: GameModule = {
       playerProgress = 0.004;
       playerSpeedKmh = 480;
       playerLaneOffset = 0;
+      playerLaneVel = 0;
       playerBankVisual = 0;
       boostTimer = 0;
       boostCharge = 0.35;
       slipstreamIntensity = 0;
       lastZoneTriggerId = -1;
       lastZoneCooldown = 0;
+
+      hullShield = 100;
+      shieldOverloadTimer = 0;
+      wallScrapeSide = 0;
+      wallScrapeIntensity = 0;
+      wasWallScraping = false;
+      wallDragTimer = 0;
+      apexSlingTimer = 0;
+      wallScrapeAudioCooldown = 0;
+      wallScrapeBannerCooldown = 0;
+      inTightCorner = false;
+      tightCornerDir = 0;
+      tightCornerTouchedWall = false;
+      tightCornerDuration = 0;
+      cleanApexCooldown = 0;
 
       currentLap = 1;
       currentRank = 8;
@@ -250,10 +296,11 @@ export const hypertubeGame: GameModule = {
 
       rivalField.resetGrid(track);
       heroVfx.reset();
+      hero.setHullFeedback(0, 0, 0);
       bridge.audio.playCountdown(true);
       hud.showBanner(
         grandPrixNumber > 1 ? `GRAND PRIX #${grandPrixNumber}` : 'HYPERTUBE GP',
-        'SPIN ≥ 90 RPM ON ORANGE CHEVRONS FOR HYPER BOOST!',
+        'LÈVE LE PIED EN VIRAGE SERRÉ · SPIN ≥ 90 RPM POUR HYPER BOOST !',
         'lap',
         2600
       );
@@ -360,16 +407,178 @@ export const hypertubeGame: GameModule = {
 
       slipstreamIntensity += (draftingFactor - slipstreamIntensity) * Math.min(1, dt * 4.5);
 
-      // Sample track at current player position
+      // Sample track at current player position + scan ahead (~235 units ≈ 2s) for upcoming corners
       track.sample(playerU, heroFrame);
+      const lookahead = track.getCornerLookahead(playerU, 235);
+      const absCurv = Math.abs(heroFrame.curvature);
+      const currentSafeSpeedKmh = curvatureToSafeSpeedKmh(absCurv);
 
-      // Desired lane: smoothly carve subtle racing apex into corners + overtake shift
-      const maxLane = TRACK_WIDTH * 0.34;
-      const apexLine = THREE.MathUtils.clamp(heroFrame.curvature * 190, -maxLane * 0.65, maxLane * 0.65);
-      const desiredLane = THREE.MathUtils.clamp(apexLine + avoidShift, -maxLane, maxLane);
+      // Curvature-based Centrifugal Cornering Physics
+      // Inside apex line: curvature < 0 (left turn) => negative lane (left); curvature > 0 => positive (right)
+      const apexLine = THREE.MathUtils.clamp(
+        heroFrame.curvature * 440,
+        -CLEAN_MAX_LANE * 0.76,
+        CLEAN_MAX_LANE * 0.76
+      );
+      const desiredLane = THREE.MathUtils.clamp(apexLine + avoidShift, -CLEAN_MAX_LANE, CLEAN_MAX_LANE);
+      const excessSpeedKmh = finishSummary ? 0 : Math.max(0, playerSpeedKmh - currentSafeSpeedKmh);
+
       const prevLane = playerLaneOffset;
-      playerLaneOffset += (desiredLane - playerLaneOffset) * Math.min(1, dt * 3.1);
+      if (excessSpeedKmh > 0 && absCurv > 0.0052) {
+        // Strong centrifugal push throws the craft OUTWARD into the outer barrier when overspeed!
+        // Turning left (curvature < 0) => pushes right (+1); turning right => pushes left (-1)
+        const outwardDir = heroFrame.curvature < 0 ? 1 : -1;
+        const excessNorm = excessSpeedKmh / 140;
+        const curvFactor = THREE.MathUtils.clamp((absCurv - 0.0048) / 0.0052, 0.45, 1.8);
+        const centrifugalAccel = outwardDir * (95 + 165 * excessNorm) * curvFactor;
+        const gripFactor = THREE.MathUtils.clamp(1 - excessNorm * 0.92, 0.02, 1.0);
+        const springAccel = (desiredLane - playerLaneOffset) * (14.0 * gripFactor);
+        const dampingAccel = -playerLaneVel * (2.4 + 3.2 * gripFactor);
+        playerLaneVel += (centrifugalAccel + springAccel + dampingAccel) * dt;
+      } else {
+        // Easing off into safe speed restores strong lateral grip & carves the fast inner apex!
+        const springAccel = (desiredLane - playerLaneOffset) * 20.0;
+        const dampingAccel = -playerLaneVel * 7.6;
+        playerLaneVel += (springAccel + dampingAccel) * dt;
+      }
+
+      playerLaneOffset += playerLaneVel * dt;
+
+      // Clamp against outer guardrails
+      if (Math.abs(playerLaneOffset) >= WALL_LIMIT) {
+        const wallSign: -1 | 1 = playerLaneOffset > 0 ? 1 : -1;
+        playerLaneOffset = wallSign * WALL_LIMIT;
+        if (playerLaneVel * wallSign > 0) {
+          playerLaneVel = 0;
+        }
+      }
       const laneVel = (playerLaneOffset - prevLane) / Math.max(dt, 0.001);
+
+      // Wall-Scrape Collision Detection, Hull Shield Drain & Shield Overload
+      if (wallScrapeAudioCooldown > 0) wallScrapeAudioCooldown = Math.max(0, wallScrapeAudioCooldown - dt);
+      if (wallScrapeBannerCooldown > 0) wallScrapeBannerCooldown = Math.max(0, wallScrapeBannerCooldown - dt);
+      if (cleanApexCooldown > 0) cleanApexCooldown = Math.max(0, cleanApexCooldown - dt);
+      if (wallDragTimer > 0) wallDragTimer = Math.max(0, wallDragTimer - dt);
+      if (apexSlingTimer > 0) apexSlingTimer = Math.max(0, apexSlingTimer - dt);
+
+      const isWallScraping = !finishSummary && Math.abs(playerLaneOffset) >= WALL_SCRAPE_THRESHOLD;
+
+      if (shieldOverloadTimer > 0) {
+        shieldOverloadTimer = Math.max(0, shieldOverloadTimer - dt);
+        if (shieldOverloadTimer === 0) {
+          hullShield = SHIELD_REBOOT_PCT;
+          bridge.audio.playPowerup();
+          hud.showBanner('SHIELD REBOOTED', `HULL ${SHIELD_REBOOT_PCT}% · FULL POWER RESTORED`, 'lap', 1500);
+        }
+      }
+
+      if (isWallScraping) {
+        wallScrapeSide = playerLaneOffset > 0 ? 1 : -1;
+        wallScrapeIntensity = THREE.MathUtils.clamp(0.55 + (playerSpeedKmh - 320) / 460, 0.55, 1.0);
+        wallDragTimer = 1.95;
+        apexSlingTimer = 0;
+
+        // Initial high-energy wall impact scrub & hull shock on fresh guardrail slam
+        if (!wasWallScraping) {
+          playerSpeedKmh = Math.max(290, playerSpeedKmh - 185);
+          if (shieldOverloadTimer <= 0) {
+            hullShield = Math.max(0, hullShield - 18);
+          }
+        }
+
+        if (wallScrapeAudioCooldown <= 0) {
+          bridge.audio.playImpact();
+          wallScrapeAudioCooldown = WALL_SCRAPE_AUDIO_COOLDOWN_SEC;
+        }
+
+        if (shieldOverloadTimer <= 0) {
+          hullShield = Math.max(0, hullShield - SHIELD_DRAIN_PER_SEC * dt);
+          if (hullShield <= 0) {
+            hullShield = 0;
+            shieldOverloadTimer = SHIELD_OVERLOAD_DURATION_SEC;
+            boostTimer = 0;
+            bridge.audio.playImpact();
+            wallScrapeAudioCooldown = WALL_SCRAPE_AUDIO_COOLDOWN_SEC;
+            wallScrapeBannerCooldown = 2.6;
+            hud.showBanner(
+              'SHIELD OVERLOAD!',
+              `EMERGENCY CAP ${SHIELD_OVERLOAD_SPEED_CAP_KMH} KM/H · REBOOTING (2.5s)`,
+              'danger',
+              2500
+            );
+          } else if (wallScrapeBannerCooldown <= 0) {
+            wallScrapeBannerCooldown = 1.45;
+            hud.showBanner(
+              'WALL SCRAPE! -SHIELD',
+              'LÈVE LE PIED EN VIRAGE POUR REPRENDRE L’APEX !',
+              'danger',
+              1200
+            );
+          }
+        }
+      } else {
+        wallScrapeSide = 0;
+        wallScrapeIntensity = 0;
+        if (!finishSummary && shieldOverloadTimer <= 0) {
+          hullShield = Math.min(100, hullShield + SHIELD_REGEN_PER_SEC * dt);
+        }
+      }
+      wasWallScraping = isWallScraping;
+
+      // Clean Apex Tracking & Celebration (+300 pts, +12% boost charge, +10% shield regen + exit slingshot!)
+      if (!finishSummary) {
+        const curDir: -1 | 0 | 1 = heroFrame.curvature < 0 ? -1 : heroFrame.curvature > 0 ? 1 : 0;
+        const awardCleanApexIfEarned = () => {
+          if (
+            inTightCorner &&
+            !tightCornerTouchedWall &&
+            tightCornerDuration >= 0.16 &&
+            shieldOverloadTimer <= 0 &&
+            wallDragTimer <= 0 &&
+            cleanApexCooldown <= 0
+          ) {
+            score += 300;
+            boostCharge = Math.min(1, boostCharge + 0.12);
+            hullShield = Math.min(100, hullShield + 10);
+            apexSlingTimer = 1.75;
+            cleanApexCooldown = 0.85;
+            bridge.audio.playRing(6);
+            hud.showBanner(
+              'CLEAN APEX! +300',
+              '+12% BOOST CHARGE · +10% SHIELD REGEN',
+              'apex',
+              1650
+            );
+          }
+        };
+
+        if (absCurv >= TIGHT_CURVATURE_THRESHOLD) {
+          if (!inTightCorner) {
+            inTightCorner = true;
+            tightCornerDir = curDir;
+            tightCornerTouchedWall = isWallScraping;
+            tightCornerDuration = dt;
+          } else if (curDir !== tightCornerDir) {
+            // S-bend direction flip: evaluate the corner just completed, then begin the next
+            awardCleanApexIfEarned();
+            inTightCorner = true;
+            tightCornerDir = curDir;
+            tightCornerTouchedWall = isWallScraping;
+            tightCornerDuration = dt;
+          } else {
+            tightCornerDuration += dt;
+            if (isWallScraping) tightCornerTouchedWall = true;
+          }
+        } else if (inTightCorner && absCurv < 0.0068) {
+          awardCleanApexIfEarned();
+          inTightCorner = false;
+          tightCornerDir = 0;
+          tightCornerTouchedWall = false;
+          tightCornerDuration = 0;
+        } else if (inTightCorner && isWallScraping) {
+          tightCornerTouchedWall = true;
+        }
+      }
 
       // Check Boost Chevron Pads
       if (lastZoneCooldown > 0) lastZoneCooldown -= dt;
@@ -380,7 +589,7 @@ export const hypertubeGame: GameModule = {
           lastZoneTriggerId = bz.id;
           lastZoneCooldown = 2.4;
 
-          if (!finishSummary) {
+          if (!finishSummary && shieldOverloadTimer <= 0) {
             if (inBoostCadence) {
               triggerHyperBoost('HYPER BOOST!', '+220 KM/H · BOOST CADENCE LOCK');
             } else {
@@ -400,35 +609,74 @@ export const hypertubeGame: GameModule = {
 
       // Charge Hyper Capacitor from watts & auto-trigger Overdrive at 100% in Boost Cadence Zone
       if (boostTimer > 0) {
-        boostTimer = Math.max(0, boostTimer - dt);
-      } else if (!finishSummary) {
+        // Scraping the wall rapidly bleeds off active boost
+        boostTimer = Math.max(0, boostTimer - dt * (isWallScraping ? 3.5 : 1.0));
+      } else if (!finishSummary && shieldOverloadTimer <= 0) {
         const chargeRate =
           (Math.max(0, telemetry.ftpRatio - 0.35) * 0.075 + slipstreamIntensity * 0.09) *
           (inBoostCadence ? 1.45 : 0.75);
         boostCharge = Math.min(1, boostCharge + chargeRate * dt);
 
-        if (boostCharge >= 1 && inBoostCadence && telemetry.ftpRatio >= 0.75) {
+        const safeForAutoOverdrive =
+          !(lookahead.severity === 'tight' && lookahead.distanceUnits < 140);
+        if (boostCharge >= 1 && inBoostCadence && telemetry.ftpRatio >= 0.75 && safeForAutoOverdrive) {
           triggerHyperBoost('OVERDRIVE SURGE!', 'CAPACITOR 100% · +220 KM/H');
         }
       }
 
-      // Compute Target Speed & Smooth Acceleration Physics
-      const boostNorm = boostTimer > 0 ? Math.min(1, boostTimer / (BOOST_DURATION_SEC * 0.65)) : 0;
+      // Compute Target Speed & Smooth Acceleration Physics (with Wall Friction Drag, Apex Slingshot & Overload Cap)
+      const boostNorm =
+        shieldOverloadTimer <= 0 && boostTimer > 0
+          ? Math.min(1, boostTimer / (BOOST_DURATION_SEC * 0.65))
+          : 0;
       const baseTargetKmh = finishSummary
         ? 620
         : ftpRatioToTargetKmh(telemetry.ftpRatio, telemetry.isPedaling);
       const slipBonusKmh = slipstreamIntensity * 88;
       const boostBonusKmh = boostNorm * 225;
+      // Clean Apex exit slingshot accelerates cleanly on straights (paused inside immediate S-bends!)
+      const approachingTightImmediate =
+        absCurv >= 0.0072 || (lookahead.severity === 'tight' && lookahead.distanceUnits < 95);
+      const apexSlingBonusKmh =
+        apexSlingTimer > 0 && !approachingTightImmediate
+          ? (apexSlingTimer / 1.75) * 160
+          : 0;
       // Uphill slightly resists virtual speed unless pushing watts, downhill adds exhilarating speed!
       const slopeSpeedDelta = -heroFrame.slope * 135;
 
-      const targetSpeedKmh = THREE.MathUtils.clamp(
-        baseTargetKmh + slipBonusKmh + boostBonusKmh + slopeSpeedDelta,
+      let targetSpeedKmh = THREE.MathUtils.clamp(
+        baseTargetKmh + slipBonusKmh + boostBonusKmh + apexSlingBonusKmh + slopeSpeedDelta,
         240,
         1180
       );
-      const accelRate = targetSpeedKmh > playerSpeedKmh ? 3.2 : 1.9;
+
+      if (shieldOverloadTimer > 0) {
+        targetSpeedKmh = Math.min(targetSpeedKmh, SHIELD_OVERLOAD_SPEED_CAP_KMH);
+      } else if (isWallScraping) {
+        // Heavy wall friction drag makes mashing through corners genuinely slower than easing off!
+        targetSpeedKmh = Math.min(targetSpeedKmh, 355);
+      } else if (wallDragTimer > 0) {
+        // Brief hull destabilization penalty after slamming a guardrail
+        targetSpeedKmh = Math.min(targetSpeedKmh, 425);
+      }
+
+      // Responsive deceleration (3.4) so lifting off watts before tight corners sheds speed cleanly!
+      const accelRate =
+        wallDragTimer > 0 && !isWallScraping
+          ? 1.35
+          : targetSpeedKmh > playerSpeedKmh
+            ? 3.6
+            : 3.4;
       playerSpeedKmh += (targetSpeedKmh - playerSpeedKmh) * Math.min(1, dt * accelRate);
+
+      if (isWallScraping) {
+        // Extra immediate metallic wall grinding deceleration
+        const wallBrake = (270 + Math.max(0, playerSpeedKmh - 330) * 1.7) * dt;
+        playerSpeedKmh = Math.max(280, playerSpeedKmh - wallBrake);
+      }
+      if (shieldOverloadTimer > 0 && playerSpeedKmh > SHIELD_OVERLOAD_SPEED_CAP_KMH) {
+        playerSpeedKmh = Math.max(SHIELD_OVERLOAD_SPEED_CAP_KMH, playerSpeedKmh - 440 * dt);
+      }
 
       if (!finishSummary && playerSpeedKmh > topSpeedKmh) {
         topSpeedKmh = playerSpeedKmh;
@@ -565,8 +813,15 @@ export const hypertubeGame: GameModule = {
         heroWorldPos
       );
 
-      // Animate Hero Exhaust Flames & Underglow Light
-      const flamePower = 0.72 + (playerSpeedKmh / 850) * 0.85 + boostNorm * 1.15;
+      // Animate Hero Exhaust Flames, Hull Damage Flash & Underglow Light
+      const overloadNorm =
+        shieldOverloadTimer > 0 ? shieldOverloadTimer / SHIELD_OVERLOAD_DURATION_SEC : 0;
+      hero.setHullFeedback(wallScrapeIntensity, overloadNorm, simTimeSec);
+
+      const flamePower =
+        overloadNorm > 0
+          ? 0.45
+          : 0.72 + (playerSpeedKmh / 850) * 0.85 + boostNorm * 1.15;
       const flicker = 0.92 + Math.sin(simTimeSec * 42) * 0.12;
       hero.leftCenterFlame.scale.set(1 + boostNorm * 0.28, 1 + boostNorm * 0.28, flamePower * flicker);
       hero.rightCenterFlame.scale.set(1 + boostNorm * 0.28, 1 + boostNorm * 0.28, flamePower * (1.9 - flicker));
@@ -574,8 +829,13 @@ export const hypertubeGame: GameModule = {
       hero.rightSidePlume.scale.set(1, 1, (0.75 + boostNorm * 0.9) * flicker);
 
       if (hero.underglowLight) {
-        hero.underglowLight.intensity = 20 + boostNorm * 28;
-        hero.underglowLight.color.setHex(boostNorm > 0.2 ? 0xff9b3d : 0x4bf0ff);
+        if (overloadNorm > 0 || wallScrapeIntensity > 0.05) {
+          hero.underglowLight.intensity = 32 + wallScrapeIntensity * 18;
+          hero.underglowLight.color.setHex(0xff2838);
+        } else {
+          hero.underglowLight.intensity = 20 + boostNorm * 28;
+          hero.underglowLight.color.setHex(boostNorm > 0.2 ? 0xff9b3d : 0x4bf0ff);
+        }
       }
 
       // Update Pooled Boost Chevron Lights to closest 2 boost zones for glossy road reflections
@@ -599,7 +859,7 @@ export const hypertubeGame: GameModule = {
       boostLights[0].position.copy(track.boostZones[b1Idx].centerPos);
       boostLights[1].position.copy(track.boostZones[b2Idx].centerPos);
 
-      // Update Hero VFX (sparks, high-speed warp lines, slipstream streaks)
+      // Update Hero VFX (exhaust sparks, wall-scrape sparks, warp lines, slipstream streaks)
       heroVfx.update(
         dt,
         simTimeSec,
@@ -607,7 +867,9 @@ export const hypertubeGame: GameModule = {
         heroFrame,
         playerSpeedKmh,
         boostNorm,
-        slipstreamIntensity
+        slipstreamIntensity,
+        wallScrapeSide,
+        wallScrapeIntensity
       );
 
       // Update FTMS Smart Trainer Resistance (Elevation Slope + Banked Corner G-Force Load)
@@ -628,7 +890,11 @@ export const hypertubeGame: GameModule = {
 
       const camBackDist = 9.4 + boostNorm * 1.45;
       const camHeight = 3.55 - boostNorm * 0.22;
-      const shakeAmp = boostNorm * 0.085 + Math.max(0, (playerSpeedKmh - 820) / 360) * 0.03;
+      const shakeAmp =
+        boostNorm * 0.085 +
+        Math.max(0, (playerSpeedKmh - 820) / 360) * 0.03 +
+        wallScrapeIntensity * 0.24 +
+        (overloadNorm > 0 ? 0.065 : 0);
       const shakeX = shakeAmp > 0 ? Math.sin(simTimeSec * 67) * shakeAmp : 0;
       const shakeY = shakeAmp > 0 ? Math.cos(simTimeSec * 53) * shakeAmp * 0.7 : 0;
 
@@ -722,6 +988,13 @@ export const hypertubeGame: GameModule = {
         headingRad,
       });
 
+      // Corner warning activates ~2s before tight turns (or medium bends if approaching fast)
+      const cornerHudActive =
+        lookahead.severity === 'tight' ||
+        (lookahead.severity === 'medium' && playerSpeedKmh > lookahead.safeSpeedKmh - 45);
+      const cornerOverspeed =
+        lookahead.safeSpeedKmh < 900 && playerSpeedKmh > lookahead.safeSpeedKmh;
+
       // Update HUD
       hud.update({
         lap: currentLap,
@@ -738,6 +1011,20 @@ export const hypertubeGame: GameModule = {
         boostActive: boostNorm,
         slipstreamActive: slipstreamIntensity,
         inBoostCadenceZone: inBoostCadence,
+        hullShield,
+        shieldOverloadSec: shieldOverloadTimer,
+        wallScrapeSide,
+        wallScrapeIntensity,
+        laneNormalized: playerLaneOffset / WALL_LIMIT,
+        cornerWarning: {
+          active: cornerHudActive,
+          direction: lookahead.direction,
+          severity: lookahead.severity,
+          safeSpeedKmh: lookahead.safeSpeedKmh,
+          distanceUnits: lookahead.distanceUnits,
+          inCorner: lookahead.inCorner,
+          overspeed: cornerOverspeed,
+        },
         standings,
         minimapDots,
         score,

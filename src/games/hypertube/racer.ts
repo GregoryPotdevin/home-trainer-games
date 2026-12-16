@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { TRACK_WIDTH, type HyperTubeTrack, type TrackFrame, wrapU } from './track';
+import {
+  curvatureToSafeSpeedKmh,
+  TRACK_WIDTH,
+  type HyperTubeTrack,
+  type TrackFrame,
+  wrapU,
+} from './track';
 
 export interface HovercraftVisuals {
   root: THREE.Group;
@@ -9,6 +15,7 @@ export interface HovercraftVisuals {
   leftCenterFlame: THREE.Mesh;
   rightCenterFlame: THREE.Mesh;
   underglowLight: THREE.PointLight | null;
+  setHullFeedback: (scrapeIntensity: number, overloadNorm: number, timeSec: number) => void;
   dispose: () => void;
 }
 
@@ -398,6 +405,35 @@ export function createHovercraftMesh(
     body.scale.setScalar(0.96);
   }
 
+  const setHullFeedback = (scrapeIntensity: number, overloadNorm: number, timeSec: number) => {
+    if (overloadNorm > 0.01) {
+      // Menacing rapid red/crimson glitch pulse during Shield Overload
+      const glitch = Math.sin(timeSec * 46) > -0.15 ? 1.0 : 0.25;
+      primaryMat.emissive.setHex(0xff1434);
+      primaryMat.emissiveIntensity = 0.85 * glitch;
+      accentMat.emissive.setHex(0xff2a1a);
+      accentMat.emissiveIntensity = 1.25 * glitch;
+      repulsorMat.color.setHex(0xff2842);
+      repulsorMat.opacity = 0.55 * glitch;
+    } else if (scrapeIntensity > 0.01) {
+      // Intense pulsing red/orange hull damage flash while grinding the guardrail
+      const pulse = 0.45 + 0.55 * Math.sin(timeSec * 36);
+      primaryMat.emissive.setHex(0xff2414);
+      primaryMat.emissiveIntensity = scrapeIntensity * (0.45 + 0.65 * pulse);
+      accentMat.emissive.setHex(0xff4a18);
+      accentMat.emissiveIntensity = scrapeIntensity * (0.7 + 0.8 * pulse);
+      repulsorMat.color.setHex(0xff5228);
+      repulsorMat.opacity = 0.5;
+    } else {
+      primaryMat.emissive.setHex(0x000000);
+      primaryMat.emissiveIntensity = 0;
+      accentMat.emissive.setHex(0x000000);
+      accentMat.emissiveIntensity = 0;
+      repulsorMat.color.setHex(palette.sideJet);
+      repulsorMat.opacity = 0.38;
+    }
+  };
+
   return {
     root,
     body,
@@ -406,6 +442,7 @@ export function createHovercraftMesh(
     leftCenterFlame,
     rightCenterFlame,
     underglowLight,
+    setHullFeedback,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },
@@ -675,7 +712,7 @@ export function createRivalField(track: HyperTubeTrack): RivalField {
       else if (gap < -0.22) packAdjust = Math.min(0.14, (-0.22 - gap) * 0.4);
 
       const effFtp = THREE.MathUtils.clamp(r.baseFtp + wave + packAdjust, 0.52, 1.28);
-      const targetKmh = 385 + effFtp * 395;
+      const baseTargetKmh = 385 + effFtp * 395;
 
       // Boost slightly when crossing boost zones
       const curU = wrapU(r.totalProgress);
@@ -687,13 +724,20 @@ export function createRivalField(track: HyperTubeTrack): RivalField {
           break;
         }
       }
-      const finalTargetKmh = onBoost ? targetKmh + 95 : targetKmh;
-      r.speedKmh += (finalTargetKmh - r.speedKmh) * Math.min(1, dt * 2.4);
+
+      // Sample upcoming track curvature so AI rivals also lift smoothly for tight corners
+      trk.sample(wrapU(r.totalProgress + 0.012), tmpFrame);
+      const rivalSafeKmh = curvatureToSafeSpeedKmh(Math.abs(tmpFrame.curvature));
+      const cornerCappedKmh =
+        rivalSafeKmh < 900 ? Math.min(baseTargetKmh, rivalSafeKmh + 22) : baseTargetKmh;
+      const finalTargetKmh = onBoost ? cornerCappedKmh + 95 : cornerCappedKmh;
+      const rivalAccelRate = finalTargetKmh < r.speedKmh ? 3.2 : 2.4;
+      r.speedKmh += (finalTargetKmh - r.speedKmh) * Math.min(1, dt * rivalAccelRate);
 
       const unitsPerSec = kmhToUnitsPerSec(r.speedKmh);
       r.totalProgress += (unitsPerSec * dt) / trk.length;
 
-      // Smooth lateral lane weaving
+      // Smooth lateral lane weaving + apex hugging in corners
       r.laneTimer -= dt;
       if (r.laneTimer <= 0) {
         r.laneTimer = 2.4 + ((i * 1.7 + timeSec) % 3.2);
@@ -739,7 +783,8 @@ export function createRivalField(track: HyperTubeTrack): RivalField {
 }
 
 /**
- * Hero thruster fiery sparks + high-speed warp lines + blue slipstream drafting streaks.
+ * Hero thruster fiery sparks + high-speed warp lines + blue slipstream drafting streaks
+ * + directional orange/red wall-scrape grinding sparks.
  */
 export interface HeroVfx {
   group: THREE.Group;
@@ -750,7 +795,9 @@ export interface HeroVfx {
     frame: TrackFrame,
     speedKmh: number,
     boostIntensity: number,
-    slipstreamIntensity: number
+    slipstreamIntensity: number,
+    wallScrapeSide?: -1 | 0 | 1,
+    wallScrapeIntensity?: number
   ) => void;
   reset: () => void;
   dispose: () => void;
@@ -805,6 +852,37 @@ export function createHeroVfx(): HeroVfx {
   }
   if (sparkInst.instanceColor) sparkInst.instanceColor.needsUpdate = true;
 
+  // 1b. High-intensity Wall-Scrape Grinding Sparks (erupting from scraping wingtip!)
+  const scrapeSparkCount = 96;
+  const scrapeSparkGeo = new THREE.BoxGeometry(0.14, 0.14, 2.25);
+  const scrapeSparkMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 0.96,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  disposables.push(scrapeSparkGeo, scrapeSparkMat);
+
+  const scrapeSparkInst = new THREE.InstancedMesh(scrapeSparkGeo, scrapeSparkMat, scrapeSparkCount);
+  scrapeSparkInst.frustumCulled = false;
+  scrapeSparkInst.renderOrder = 6;
+  group.add(scrapeSparkInst);
+
+  const scrapeSparks: SparkParticle[] = [];
+  for (let i = 0; i < scrapeSparkCount; i++) {
+    scrapeSparks.push({
+      pos: new THREE.Vector3(0, -9999, 0),
+      vel: new THREE.Vector3(),
+      life: 0,
+      maxLife: 0.36,
+    });
+    const hex = i % 5 === 0 ? 0xfff4c2 : i % 3 === 0 ? 0xff2c24 : 0xff7b1c;
+    sparkColor.setHex(hex);
+    scrapeSparkInst.setColorAt(i, sparkColor);
+  }
+  if (scrapeSparkInst.instanceColor) scrapeSparkInst.instanceColor.needsUpdate = true;
+
   // 2. Peripheral 3D Speed / Hyper Boost Warp Lines around camera tunnel
   const streakCount = 72;
   const streakGeo = new THREE.BoxGeometry(0.06, 0.06, 9.5);
@@ -855,7 +933,9 @@ export function createHeroVfx(): HeroVfx {
   const dummy = new THREE.Object3D();
   const negTan = new THREE.Vector3();
   const basis = new THREE.Matrix4();
+  const frameQuat = new THREE.Quaternion();
   let spawnCursor = 0;
+  let scrapeCursor = 0;
 
   const reset = () => {
     for (let i = 0; i < sparkCount; i++) {
@@ -866,6 +946,14 @@ export function createHeroVfx(): HeroVfx {
       sparkInst.setMatrixAt(i, dummy.matrix);
     }
     sparkInst.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < scrapeSparkCount; i++) {
+      scrapeSparks[i].life = 0;
+      dummy.position.set(0, -9999, 0);
+      dummy.scale.set(0, 0, 0);
+      dummy.updateMatrix();
+      scrapeSparkInst.setMatrixAt(i, dummy.matrix);
+    }
+    scrapeSparkInst.instanceMatrix.needsUpdate = true;
     streakMat.opacity = 0;
     slipMat.opacity = 0;
   };
@@ -877,14 +965,16 @@ export function createHeroVfx(): HeroVfx {
     frame: TrackFrame,
     speedKmh: number,
     boostIntensity: number,
-    slipstreamIntensity: number
+    slipstreamIntensity: number,
+    wallScrapeSide: -1 | 0 | 1 = 0,
+    wallScrapeIntensity = 0
   ) => {
     negTan.copy(frame.tangent).negate();
     basis.makeBasis(frame.right, frame.up, negTan);
-    const frameQuat = new THREE.Quaternion().setFromRotationMatrix(basis);
+    frameQuat.setFromRotationMatrix(basis);
 
     // Spawn sparks from the twin central exhausts
-    const spawnPerFrame = Math.min(8, Math.floor(2 + (speedKmh / 260) + boostIntensity * 5));
+    const spawnPerFrame = Math.min(8, Math.floor(2 + speedKmh / 260 + boostIntensity * 5));
     for (let s = 0; s < spawnPerFrame; s++) {
       const p = sparks[spawnCursor];
       spawnCursor = (spawnCursor + 1) % sparkCount;
@@ -925,6 +1015,53 @@ export function createHeroVfx(): HeroVfx {
       sparkInst.setMatrixAt(i, dummy.matrix);
     }
     sparkInst.instanceMatrix.needsUpdate = true;
+
+    // Spawn explosive orange/red wall-scrape grinding sparks on the scraping side of the hovercraft
+    if (wallScrapeSide !== 0 && wallScrapeIntensity > 0.05) {
+      const scrapeSpawn = Math.min(12, Math.floor(5 + wallScrapeIntensity * 7));
+      for (let s = 0; s < scrapeSpawn; s++) {
+        const p = scrapeSparks[scrapeCursor];
+        scrapeCursor = (scrapeCursor + 1) % scrapeSparkCount;
+
+        p.pos
+          .copy(heroPos)
+          .addScaledVector(frame.right, wallScrapeSide * (1.85 + Math.random() * 0.35))
+          .addScaledVector(frame.tangent, (Math.random() - 0.35) * 3.4)
+          .addScaledVector(frame.up, (Math.random() - 0.2) * 0.75);
+
+        const backSpeed = 36 + speedKmh * 0.06 + Math.random() * 24;
+        const inwardBounce = -wallScrapeSide * (4.5 + Math.random() * 11.5);
+        const upwardSpray = 3.5 + Math.random() * 12.5;
+
+        p.vel
+          .copy(frame.tangent)
+          .multiplyScalar(-backSpeed)
+          .addScaledVector(frame.right, inwardBounce)
+          .addScaledVector(frame.up, upwardSpray);
+
+        p.maxLife = 0.24 + Math.random() * 0.26;
+        p.life = p.maxLife;
+      }
+    }
+
+    for (let i = 0; i < scrapeSparkCount; i++) {
+      const p = scrapeSparks[i];
+      if (p.life > 0) {
+        p.life -= dt;
+        p.vel.addScaledVector(frame.up, -28 * dt);
+        p.pos.addScaledVector(p.vel, dt);
+        const frac = Math.max(0, p.life / p.maxLife);
+        dummy.position.copy(p.pos);
+        dummy.quaternion.copy(frameQuat);
+        dummy.scale.set(0.75 + frac * 0.65, 0.75 + frac * 0.65, Math.max(0.25, frac * 1.6));
+      } else {
+        dummy.position.set(0, -9999, 0);
+        dummy.scale.set(0, 0, 0);
+      }
+      dummy.updateMatrix();
+      scrapeSparkInst.setMatrixAt(i, dummy.matrix);
+    }
+    scrapeSparkInst.instanceMatrix.needsUpdate = true;
 
     // Update high-speed & HYPER BOOST peripheral warp streaks
     const speedFactor = THREE.MathUtils.clamp((speedKmh - 560) / 360, 0, 1);
