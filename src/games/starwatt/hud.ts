@@ -304,12 +304,18 @@ const HUD_STYLES = /* css */ `
   top: 158px;
   left: 50%;
   transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(8, 16, 28, 0.72);
+  border: 1px solid rgba(56, 232, 255, 0.36);
+  backdrop-filter: blur(8px);
   font-family: 'JetBrains Mono', monospace;
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  text-shadow: 0 0 12px rgba(56, 232, 255, 0.85), 0 2px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(56, 232, 255, 0.75), 0 1px 3px rgba(0, 0, 0, 0.9);
   opacity: 0;
   transition: opacity 160ms ease;
 }

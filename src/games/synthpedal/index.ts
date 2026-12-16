@@ -85,8 +85,8 @@ export const synthpedalGame: GameModule = {
       0.5,
       420
     );
-    camera.position.set(0, 7.6, 13.8);
-    camera.lookAt(0, 3.2, -36);
+    camera.position.set(0, 8.2, 16.0);
+    camera.lookAt(0, 1.8, -36);
 
     // 2. Post-Processing: RenderPass + half-res UnrealBloomPass + OutputPass
     const composer = new EffectComposer(renderer);
@@ -96,9 +96,9 @@ export const synthpedalGame: GameModule = {
         Math.max(1, Math.floor(initWidth / 2)),
         Math.max(1, Math.floor(initHeight / 2))
       ),
-      0.5,
-      0.38,
-      0.78
+      0.32,
+      0.3,
+      0.9
     );
     const outputPass = new OutputPass();
     composer.addPass(renderPass);
@@ -446,9 +446,9 @@ export const synthpedalGame: GameModule = {
         cameraPunch = Math.max(0, cameraPunch - dt * 3.8);
         const camTargetX = (laneCoord - 1.5) * 0.52;
         camera.position.x += (camTargetX - camera.position.x) * (1 - Math.exp(-5.5 * dt));
-        camera.position.y = 7.6 + cameraPunch * 0.24;
-        camera.position.z = 13.8 + cameraPunch * 0.65;
-        camera.lookAt(camera.position.x * 0.4, 3.15 + smoothedGrade * 0.14, -36);
+        camera.position.y = 8.2 + cameraPunch * 0.24;
+        camera.position.z = 16.0 + cameraPunch * 0.65;
+        camera.lookAt(camera.position.x * 0.4, 1.8 + smoothedGrade * 0.14, -36);
 
         // Update 3D world, chevron, notes & sparks
         const scrollZ = currentBeat * UNITS_PER_BEAT;

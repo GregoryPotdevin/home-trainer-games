@@ -279,14 +279,14 @@ const HUD_STYLES = /* css */ `
     color: #5efce0;
   }
 
-  /* Bottom-Left: Minimap + Telemetry Cluster */
+  /* Bottom-Left: Minimap + Telemetry Cluster (clears bottom SimulatorBar cleanly) */
   .ht-bottom-left {
     position: absolute;
-    bottom: 22px;
-    left: 22px;
+    bottom: 86px;
+    left: 16px;
     display: flex;
     align-items: flex-end;
-    gap: 14px;
+    gap: 12px;
   }
 
   .ht-minimap-box {
