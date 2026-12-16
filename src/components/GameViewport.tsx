@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bluetooth,
+  BluetoothConnected,
+  Gamepad2,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { soundEngine } from '../core/audio';
+import { trainerStore } from '../core/trainerStore';
+import type {
+  ConnectionState,
+  GameBridge,
+  GameModule,
+  MountedGame,
+  RiderProfile,
+} from '../core/types';
+import { SimulatorBar } from './SimulatorBar';
+
+interface GameViewportProps {
+  game: GameModule;
+  profile: RiderProfile;
+  connectionState: ConnectionState;
+  onExit: () => void;
+  onOpenTrainerModal: () => void;
+  onScoreReported: (score: number) => void;
+}
+
+export function GameViewport({
+  game,
+  profile,
+  connectionState,
+  onExit,
+  onOpenTrainerModal,
+  onScoreReported,
+}: GameViewportProps) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef<MountedGame | null>(null);
+  const pausedRef = useRef(false);
+
+  const [paused, setPaused] = useState(false);
+  const [showSimBar, setShowSimBar] = useState(connectionState !== 'connected');
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
+
+  useEffect(() => {
+    if (connectionState === 'connected') {
+      setShowSimBar(false);
+    }
+  }, [connectionState]);
+
+  useEffect(() => {
+    soundEngine.unlock();
+    const container = hostRef.current;
+    if (!container) return;
+
+    const bridge: GameBridge = {
+      getTelemetry: () => trainerStore.getTelemetry(),
+      getProfile: () => trainerStore.getProfile(),
+      setGrade: (grade, wind) => trainerStore.setGrade(grade, wind),
+      audio: soundEngine,
+      reportScore: (score) => onScoreReported(score),
+      exitToHub: () => onExit(),
+      isPaused: () => pausedRef.current,
+    };
+
+    const instance = game.mount(container, bridge);
+    mountedRef.current = instance;
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Escape') {
+        setPaused((p) => !p);
+      } else if (e.code === 'KeyR' && pausedRef.current) {
+        instance.restart?.();
+        setPaused(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      trainerStore.resetResistance();
+      instance.dispose();
+      mountedRef.current = null;
+      container.innerHTML = '';
+    };
+  }, [game, onExit, onScoreReported]);
+
+  const isConnected = connectionState === 'connected';
+
+  return (
+    <div className="game-viewport">
+      <div ref={hostRef} className="game-canvas-host" />
+
+      <div className="game-shell-bar" role="toolbar" aria-label="Contrôles de session">
+        <button type="button" className="shell-btn" onClick={onExit} title="Retour au menu">
+          <ArrowLeft size={14} />
+          Hub
+        </button>
+
+        <span className="shell-divider" />
+
+        <button
+          type="button"
+          className={`shell-btn ${paused ? 'active' : ''}`}
+          onClick={() => setPaused((p) => !p)}
+          title="Pause (Échap)"
+        >
+          {paused ? <Play size={14} /> : <Pause size={14} />}
+          {paused ? 'Reprendre' : 'Pause'}
+        </button>
+
+        <button
+          type="button"
+          className="shell-btn"
+          onClick={() => {
+            mountedRef.current?.restart?.();
+            setPaused(false);
+          }}
+          title="Recommencer"
+        >
+          <RotateCcw size={14} />
+        </button>
+
+        <button
+          type="button"
+          className="shell-btn"
+          onClick={() => trainerStore.updateProfile({ soundEnabled: !profile.soundEnabled })}
+          title={profile.soundEnabled ? 'Couper le son' : 'Activer le son'}
+        >
+          {profile.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+        </button>
+
+        <span className="shell-divider" />
+
+        <button
+          type="button"
+          className={`shell-btn ${isConnected ? 'active' : ''}`}
+          onClick={onOpenTrainerModal}
+          title="Connexion Direto XR-T / Calibration"
+        >
+          {isConnected ? <BluetoothConnected size={14} /> : <Bluetooth size={14} />}
+          {isConnected ? 'BLE' : 'FTMS'}
+        </button>
+
+        {!isConnected && (
+          <button
+            type="button"
+            className={`shell-btn ${showSimBar ? 'active' : ''}`}
+            onClick={() => setShowSimBar((s) => !s)}
+            title="Afficher / masquer le simulateur"
+          >
+            <Gamepad2 size={14} />
+            Simu
+          </button>
+        )}
+      </div>
+
+      <SimulatorBar
+        visible={!isConnected && showSimBar}
+        simPower={trainerStore.getSimTargetPower()}
+        simCadence={trainerStore.getSimCadence()}
+        ftp={profile.ftp}
+      />
+
+      {paused && (
+        <div className="modal-backdrop" onClick={() => setPaused(false)}>
+          <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{game.meta.title} — Pause</h2>
+            </div>
+
+            <div className="modal-section">
+              <p className="modal-section-title">Commandes vélo</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                <div><strong style={{ color: 'var(--text-primary)' }}>Watts :</strong> {game.meta.controlsSummary.power}</div>
+                <div><strong style={{ color: 'var(--text-primary)' }}>Cadence :</strong> {game.meta.controlsSummary.cadence}</div>
+                <div><strong style={{ color: 'var(--text-primary)' }}>Résistance :</strong> {game.meta.controlsSummary.resistance}</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button type="button" className="btn btn-primary" onClick={() => setPaused(false)}>
+                <Play size={16} /> Reprendre
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  mountedRef.current?.restart?.();
+                  setPaused(false);
+                }}
+              >
+                <RotateCcw size={16} /> Recommencer la partie
+              </button>
+              <button type="button" className="btn" onClick={onOpenTrainerModal}>
+                <Bluetooth size={16} /> Réglages Direto XR-T / FTP ({profile.ftp} W)
+              </button>
+              <button type="button" className="btn" onClick={onExit}>
+                <ArrowLeft size={16} /> Retour au menu des jeux
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

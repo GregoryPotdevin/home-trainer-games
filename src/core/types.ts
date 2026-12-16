@@ -1,0 +1,103 @@
+export type GameId = 'aeroglide' | 'wattbreaker' | 'hypertube';
+
+export interface RiderProfile {
+  /** Functional Threshold Power in Watts (used to normalize difficulty across riders) */
+  ftp: number;
+  /** Rider + bike weight in kg */
+  weightKg: number;
+  /** Power smoothing window in seconds (0.8 = ultra reactive, 2.0 = balanced, 3.0 = smooth) */
+  smoothingSec: number;
+  /** Multiplier for smart trainer resistance / grade feedback (0 = off, 0.5 = 50%, 1.0 = 100%) */
+  resistanceScale: number;
+  /** Master sound toggle */
+  soundEnabled: boolean;
+}
+
+export interface TelemetrySnapshot {
+  /** Raw instantaneous power in Watts */
+  rawPower: number;
+  /** User-smoothed power in Watts */
+  power: number;
+  /** Fast 0.8s smoothed power in Watts (ideal for real-time game controls) */
+  fastPower: number;
+  /** Instantaneous cadence in RPM */
+  cadence: number;
+  /** Speed in km/h */
+  speedKmh: number;
+  /** Optional heart rate in bpm if broadcast */
+  heartRate: number | null;
+  /** Ratio of fastPower / FTP (e.g. 0.85 = 85% FTP) */
+  ftpRatio: number;
+  /** Power training zone 1..6 */
+  zone: 1 | 2 | 3 | 4 | 5 | 6;
+  /** True during short sprint / surge efforts */
+  isSurging: boolean;
+  /** Current simulated road grade (%) sent to trainer */
+  appliedGrade: number;
+  /** Active telemetry source */
+  source: 'bluetooth' | 'simulator';
+  /** Connected BLE device name */
+  deviceName: string | null;
+  /** True when actively pedaling */
+  isPedaling: boolean;
+  /** Timestamp of latest sample */
+  timestamp: number;
+}
+
+export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error';
+
+export interface SoundEngine {
+  isEnabled: () => boolean;
+  setEnabled: (enabled: boolean) => void;
+  unlock: () => void;
+  playRing: (combo?: number) => void;
+  playBrickHit: (combo?: number, hard?: boolean) => void;
+  playPaddleBounce: (smash?: boolean) => void;
+  playBoost: () => void;
+  playImpact: () => void;
+  playCountdown: (go?: boolean) => void;
+  playLevelUp: () => void;
+  playPowerup: () => void;
+}
+
+export interface GameBridge {
+  getTelemetry: () => TelemetrySnapshot;
+  getProfile: () => RiderProfile;
+  setGrade: (gradePercent: number, windMps?: number) => void;
+  audio: SoundEngine;
+  reportScore: (score: number, stats?: Record<string, number | string>) => void;
+  exitToHub: () => void;
+  isPaused: () => boolean;
+}
+
+export interface MountedGame {
+  dispose: () => void;
+  restart?: () => void;
+}
+
+export interface GameMeta {
+  id: GameId;
+  title: string;
+  subtitle: string;
+  classicInspiration: string;
+  description: string;
+  previewImage: string;
+  workoutType: string;
+  accentColor: string;
+  controlsSummary: {
+    power: string;
+    cadence: string;
+    resistance: string;
+  };
+}
+
+export interface GameModule {
+  meta: GameMeta;
+  mount: (container: HTMLElement, bridge: GameBridge) => MountedGame;
+}
+
+export interface GameRecord {
+  bestScore: number;
+  sessionsPlayed: number;
+  lastPlayedAt: string;
+}
