@@ -55,9 +55,9 @@ export function mountWattBreaker(container: HTMLElement, bridge: GameBridge): Mo
     antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.96;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
@@ -75,7 +75,7 @@ export function mountWattBreaker(container: HTMLElement, bridge: GameBridge): Mo
   // --- Post-Processing Pipeline (ACESFilmic + UnrealBloomPass + OutputPass) ---
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.72, 0.42, 0.62);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(640, 360), 0.42, 0.35, 0.88);
   const outputPass = new OutputPass();
   composer.addPass(renderPass);
   composer.addPass(bloomPass);
@@ -152,7 +152,7 @@ export function mountWattBreaker(container: HTMLElement, bridge: GameBridge): Mo
 
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
-    bloomPass.resolution.set(w, h);
+    bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
   };
 
   const resizeObserver = new ResizeObserver(updateSize);

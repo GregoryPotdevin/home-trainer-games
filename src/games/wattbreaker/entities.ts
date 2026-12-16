@@ -91,16 +91,16 @@ const BRICK_FRAG = /* glsl */ `
 
     // Glossy diagonal specular glass gleam across the crystal face
     float diag = vLocalNorm.x * 0.62 + vLocalNorm.y * 0.92 + sin(uTime * 0.85 + uSeed) * 0.07;
-    float sheen = exp(-pow((diag - 0.18) * 4.2, 2.0)) * 0.44 + exp(-pow((diag + 0.56) * 7.0, 2.0)) * 0.24;
+    float sheen = exp(-pow((diag - 0.18) * 4.2, 2.0)) * 0.24 + exp(-pow((diag + 0.56) * 7.0, 2.0)) * 0.14;
 
-    // Translucent tinted stained-glass interior + bright luminous bloom-triggering edges
-    vec3 innerCol = uColor * (0.36 + 0.24 * (1.0 - abs(vLocalNorm.y)));
-    vec3 rimCol = mix(uColor, vec3(1.0), 0.46) * (1.55 * edgeGlow + 0.58 * faceRim + 0.85 * fresnel);
+    // Saturated translucent stained-glass interior + crisp glowing neon bevel edges
+    vec3 innerCol = uColor * (0.46 + 0.24 * (1.0 - abs(vLocalNorm.y)));
+    vec3 rimCol = mix(uColor, vec3(1.0), 0.20) * (0.85 * edgeGlow + 0.24 * faceRim + 0.36 * fresnel);
 
     // Armored multi-hit crystal core: bright crystalline lattice & glowing center bar
     float coreDist = length(vLocalNorm.xy * vec2(0.76, 1.18));
     float armorCore = uArmor * smoothstep(0.60, 0.16, coreDist) * (0.78 + 0.22 * sin(uTime * 4.5 + uSeed));
-    vec3 armorTint = mix(vec3(0.90, 0.97, 1.0), vec3(1.0, 0.86, 0.48), 0.45) * armorCore * 1.25;
+    vec3 armorTint = mix(vec3(0.88, 0.96, 1.0), vec3(1.0, 0.82, 0.42), 0.45) * armorCore * 0.78;
 
     // Bright glowing fracture veins as armored bricks take hits
     float crackMask = 0.0;
@@ -109,14 +109,14 @@ const BRICK_FRAG = /* glsl */ `
       float c1 = abs(sin(p.x * 3.1 + sin(p.y * 4.2)) + cos(p.y * 3.4 - p.x * 1.9) * 0.55);
       float c2 = abs(sin(p.x * 5.2 - p.y * 3.7 + hash21(floor(p))));
       float vein = smoothstep(0.16, 0.015, min(c1, c2));
-      crackMask = vein * uDamage * 1.75;
+      crackMask = vein * uDamage * 1.25;
     }
 
-    vec3 col = innerCol + rimCol + vec3(0.94, 0.98, 1.0) * sheen + armorTint;
-    col += vec3(1.0, 0.94, 0.82) * crackMask;
-    col = mix(col, vec3(2.0, 2.0, 2.0), clamp(uHitFlash, 0.0, 1.0));
+    vec3 col = innerCol + rimCol + vec3(0.92, 0.97, 1.0) * sheen + armorTint;
+    col += vec3(1.0, 0.92, 0.78) * crackMask;
+    col = mix(col, vec3(1.5, 1.5, 1.5), clamp(uHitFlash, 0.0, 1.0));
 
-    float alpha = clamp((0.46 + 0.38 * edgeGlow + 0.24 * fresnel + 0.24 * armorCore + 0.25 * crackMask) * uOpacity, 0.0, 0.96);
+    float alpha = clamp((0.68 + 0.22 * edgeGlow + 0.16 * fresnel + 0.16 * armorCore + 0.18 * crackMask) * uOpacity, 0.0, 0.95);
     gl_FragColor = vec4(col, alpha);
   }
 `;

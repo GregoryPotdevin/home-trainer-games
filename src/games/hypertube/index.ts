@@ -82,10 +82,10 @@ export const hypertubeGame: GameModule = {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(initWidth, initHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.12;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -98,14 +98,14 @@ export const hypertubeGame: GameModule = {
 
     const camera = new THREE.PerspectiveCamera(64, initWidth / initHeight, 0.4, 2800);
 
-    // 2. Post-Processing: RenderPass + UnrealBloomPass + OutputPass
+    // 2. Post-Processing: RenderPass + half-res UnrealBloomPass + OutputPass
     const composer = new EffectComposer(renderer);
     const renderPass = new RenderPass(scene, camera);
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(initWidth, initHeight),
-      0.58, // crisp glowing neon bloom without washing out the hull
-      0.44,
-      0.66
+      new THREE.Vector2(Math.max(1, Math.floor(initWidth / 2)), Math.max(1, Math.floor(initHeight / 2))),
+      0.52,
+      0.4,
+      0.72
     );
     const outputPass = new OutputPass();
     composer.addPass(renderPass);
@@ -276,7 +276,7 @@ export const hypertubeGame: GameModule = {
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       composer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
+      bloomPass.resolution.set(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
     });
     resizeObserver.observe(container);
 

@@ -736,18 +736,18 @@ export function createHyperTubeTrack(): HyperTubeTrack {
   const glassTex = createGlassCanopyTexture();
   disposables.push(glassTex);
 
-  const glassMat = new THREE.MeshPhysicalMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     map: glassTex,
     color: 0xb6ecff,
     emissive: 0x164a6c,
-    emissiveIntensity: 0.32,
+    emissiveIntensity: 0.34,
     transparent: true,
-    opacity: 0.29,
-    metalness: 0.22,
-    roughness: 0.1,
+    opacity: 0.28,
+    metalness: 0.28,
+    roughness: 0.12,
     side: THREE.DoubleSide,
     depthWrite: false,
-    envMapIntensity: 1.8,
+    envMapIntensity: 1.6,
   });
   disposables.push(glassMat);
 

@@ -54,6 +54,13 @@ const HUD_STYLES = /* css */ `
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  padding: 7px 18px 6px;
+  border-radius: 14px;
+  background: rgba(58, 30, 14, 0.52);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 232, 195, 0.3);
+  box-shadow: 0 8px 24px rgba(42, 18, 6, 0.28);
 }
 
 .ag-ring-crest {

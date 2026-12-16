@@ -90,9 +90,9 @@ const NEBULA_FRAG = /* glsl */ `
       col += starCol * star * 0.9;
     }
 
-    // Soft vignette to keep arena edges crisp
+    // Soft vignette to keep arena edges crisp and space deeply dark
     float vig = smoothstep(1.35, 0.38, length(centered));
-    col *= 0.68 + 0.32 * vig;
+    col *= (0.48 + 0.24 * vig);
 
     gl_FragColor = vec4(col, 1.0);
   }
