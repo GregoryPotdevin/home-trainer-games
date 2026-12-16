@@ -197,8 +197,17 @@ export function mountBouleANeige(
     }
   };
 
+  const seedStarterVillage = () => {
+    // Immediately reveal the Grand Sapin, Gifts, and first glowing Chalet so frame 1 is cozy & alive
+    for (let i = 0; i < 3; i++) {
+      village.unlockNext();
+    }
+  };
+  seedStarterVillage();
+
   const resetGame = () => {
     village.reset();
+    seedStarterVillage();
     musicAudio.reset();
     energyProgress = 0;
     cozyLevel = 1;

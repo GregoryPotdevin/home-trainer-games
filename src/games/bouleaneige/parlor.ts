@@ -40,28 +40,23 @@ const BACKDROP_FRAGMENT = /* glsl */ `
     vec3 col = mix(baseBottom, baseMid, smoothstep(0.0, 0.48, upFactor));
     col = mix(col, baseTop, smoothstep(0.48, 0.96, upFactor));
 
-    // Cool winter twilight window glow on the left-back (-X, -Z)
-    vec3 windowDir = normalize(vec3(-0.78, 0.16, -0.58));
-    float winGlow = pow(max(0.0, dot(dir, windowDir)), 3.5);
-    vec3 coolBlue = vec3(0.24, 0.37, 0.56);
-    col += coolBlue * winGlow * 0.72;
+    // Cool winter twilight window glow gently blended on the left-back
+    vec3 windowDir = normalize(vec3(-0.72, 0.22, -0.66));
+    float winGlow = pow(max(0.0, dot(dir, windowDir)), 2.2);
+    vec3 coolBlue = vec3(0.16, 0.24, 0.38);
+    col += coolBlue * winGlow * 0.45;
 
-    // Warm fireplace hearth glow on the right-back (+X, -Z)
-    vec3 hearthDir = normalize(vec3(0.76, 0.06, -0.62));
-    float flicker = 0.92 + 0.08 * sin(uTime * 4.3) + 0.05 * sin(uTime * 9.7);
-    float hearthGlow = pow(max(0.0, dot(dir, hearthDir)), 3.0);
-    vec3 warmFire = vec3(0.88, 0.42, 0.12);
-    col += warmFire * hearthGlow * 0.75 * flicker;
+    // Warm fireplace hearth glow broadly warming the right & center-back
+    vec3 hearthDir = normalize(vec3(0.58, 0.08, -0.80));
+    float flicker = 0.94 + 0.06 * sin(uTime * 4.3) + 0.03 * sin(uTime * 9.7);
+    float hearthGlow = pow(max(0.0, dot(dir, hearthDir)), 2.0);
+    vec3 warmFire = vec3(0.68, 0.34, 0.12);
+    col += warmFire * hearthGlow * 0.58 * flicker;
 
-    // Subtle warm golden crown behind globe
-    vec3 centerBack = normalize(vec3(0.0, 0.12, -1.0));
-    float centerGlow = pow(max(0.0, dot(dir, centerBack)), 4.5);
-    col += vec3(0.32, 0.18, 0.08) * centerGlow * (0.55 + uSwirl * 0.35);
-
-    // Gentle warm candle glow near left windowsill and right mantle
-    vec3 leftCandle = normalize(vec3(-0.62, -0.05, -0.78));
-    float lcGlow = pow(max(0.0, dot(dir, leftCandle)), 10.0);
-    col += vec3(0.95, 0.62, 0.24) * lcGlow * 0.55 * flicker;
+    // Soft warm golden halo centered behind globe
+    vec3 centerBack = normalize(vec3(0.0, 0.14, -1.0));
+    float centerGlow = pow(max(0.0, dot(dir, centerBack)), 2.6);
+    col += vec3(0.30, 0.18, 0.09) * centerGlow * (0.62 + uSwirl * 0.32);
 
     gl_FragColor = vec4(col, 1.0);
   }

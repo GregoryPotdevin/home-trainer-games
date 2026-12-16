@@ -251,24 +251,30 @@ export function createVillageSystem(textures: BouleTextures): VillageSystem {
   const buildTerrain = () => {
     const radialSegs = 48;
     const ringSegs = 28;
-    const maxTerrainR = 4.46;
+    const maxTerrainR = 4.1;
 
-    // Create sculpted circular snow terrain disk + skirt dipping down to collar
-    const terrainGeo = trackGeo(new THREE.CylinderGeometry(maxTerrainR, 3.68, 0.9, radialSegs, ringSegs, false));
+    // Create sculpted circular snow terrain disk + skirt cleanly recessed inside the crystal sphere
+    const terrainGeo = trackGeo(new THREE.CylinderGeometry(maxTerrainR, 3.52, 0.9, radialSegs, ringSegs, false));
     const pos = terrainGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vy = pos.getY(i);
       const vz = pos.getZ(i);
-      if (vy > 0.44) {
-        // Top surface cap: lift to sculpted snow height
-        pos.setY(i, getTerrainHeight(vx, vz));
-      } else {
-        // Taper skirt cleanly into the brass collar at y = 1.15
-        const t = (vy + 0.45) / 0.9;
-        const topY = getTerrainHeight(vx, vz);
-        pos.setY(i, 1.12 + t * (topY - 1.12));
+      const finalY =
+        vy > 0.44
+          ? getTerrainHeight(vx, vz)
+          : 1.14 + ((vy + 0.45) / 0.9) * (getTerrainHeight(vx, vz) - 1.14);
+
+      // Guarantee every terrain vertex stays strictly inside the glass dome curvature
+      const dy = Math.abs(4.35 - finalY);
+      const sphereRAtY = Math.sqrt(Math.max(1.0, 4.82 * 4.82 - dy * dy));
+      const r = Math.hypot(vx, vz);
+      if (r > sphereRAtY && r > 0.001) {
+        const s = sphereRAtY / r;
+        pos.setX(i, vx * s);
+        pos.setZ(i, vz * s);
       }
+      pos.setY(i, finalY);
     }
     terrainGeo.computeVertexNormals();
 
@@ -276,18 +282,21 @@ export function createVillageSystem(textures: BouleTextures): VillageSystem {
     terrainMesh.receiveShadow = true;
     group.add(terrainMesh);
 
-    // Central circular stone-rimmed Town Square paving
-    const plazaGeo = trackGeo(new THREE.CylinderGeometry(1.18, 1.24, 0.06, 32));
+    // Central circular stone-rimmed Town Square paving (raised slightly above snow to avoid z-fighting)
+    stoneMat.polygonOffset = true;
+    stoneMat.polygonOffsetFactor = -1;
+    stoneMat.polygonOffsetUnits = -1;
+    const plazaGeo = trackGeo(new THREE.CylinderGeometry(1.16, 1.22, 0.07, 32));
     const plazaMesh = new THREE.Mesh(plazaGeo, stoneMat);
-    plazaMesh.position.set(0, 2.08, -0.15);
+    plazaMesh.position.set(0, 2.13, -0.15);
     plazaMesh.receiveShadow = true;
     group.add(plazaMesh);
 
     // Snow-dusted cobblestone curb around town square
-    const curbGeo = trackGeo(new THREE.TorusGeometry(1.2, 0.055, 8, 36));
+    const curbGeo = trackGeo(new THREE.TorusGeometry(1.19, 0.055, 8, 36));
     const curb = new THREE.Mesh(curbGeo, snowRoofMat);
     curb.rotation.x = Math.PI / 2;
-    curb.position.set(0, 2.11, -0.15);
+    curb.position.set(0, 2.16, -0.15);
     group.add(curb);
 
     // Two welcoming starter miniature snow pines on the outer slope so frame 1 looks alive

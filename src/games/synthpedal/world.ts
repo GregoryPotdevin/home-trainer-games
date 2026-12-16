@@ -502,14 +502,14 @@ export function createSynthWorld(): SynthWorld {
   // =========================================================================
   const ribbons: RibbonHandle[] = [];
 
-  // Dark glossy road deck underneath all 4 lanes
+  // Dark satin road deck underneath all 4 lanes (matte enough to prevent white sun glare streaks)
   const deckGeom = createCurvedRibbonGeometry(ROAD_SEGMENTS);
   const deckMat = new THREE.MeshStandardMaterial({
-    color: 0x060414,
-    emissive: 0x0a0520,
-    emissiveIntensity: 0.4,
-    roughness: 0.22,
-    metalness: 0.65,
+    color: 0x070516,
+    emissive: 0x09041c,
+    emissiveIntensity: 0.32,
+    roughness: 0.86,
+    metalness: 0.1,
   });
   const deckMesh = new THREE.Mesh(deckGeom, deckMat);
   group.add(deckMesh);

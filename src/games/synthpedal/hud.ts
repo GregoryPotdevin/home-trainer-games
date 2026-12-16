@@ -305,33 +305,35 @@ function ensureHudStyles(): void {
       margin-top: 2px;
     }
 
-    /* Bottom zone legend + power meter (stays cleanly above bottom: 84px SimulatorBar!) */
+    /* Bottom zone legend + power meter (compact strip between hover-chevron and SimulatorBar) */
     .sp-bottom-dock {
       position: absolute;
       left: 50%;
-      bottom: 92px;
+      bottom: 72px;
       transform: translateX(-50%);
-      width: min(560px, calc(100% - 28px));
+      width: min(520px, calc(100% - 28px));
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .sp-lane-legend {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      gap: 6px;
       width: 100%;
     }
 
     .sp-lane-tag {
       display: flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
-      padding: 4px 6px;
-      border-radius: 8px;
-      background: rgba(8, 6, 26, 0.66);
+      justify-content: center;
+      gap: 5px;
+      padding: 3px 6px;
+      border-radius: 7px;
+      background: rgba(8, 6, 26, 0.72);
       border: 1px solid rgba(255, 255, 255, 0.16);
       backdrop-filter: blur(4px);
       transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
