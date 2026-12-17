@@ -3,6 +3,7 @@ import { aeroglideGame } from './aeroglide';
 import { bouleANeigeGame } from './bouleaneige';
 import { etoileNoelGame } from './etoilenoel';
 import { hypertubeGame } from './hypertube';
+import { santaRushGame } from './santarush';
 import { starwattGame } from './starwatt';
 import { synthpedalGame } from './synthpedal';
 import { wattbreakerGame } from './wattbreaker';
@@ -17,6 +18,7 @@ export const GAMES: GameModule[] = [
   starwattGame,
   etoileNoelGame,
   bouleANeigeGame,
+  santaRushGame,
 ];
 
 export function getGameById(id: GameId): GameModule | undefined {

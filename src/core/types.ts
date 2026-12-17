@@ -6,7 +6,12 @@ export type GameId =
   | 'wattsurvivors'
   | 'starwatt'
   | 'etoilenoel'
-  | 'bouleaneige';
+  | 'bouleaneige'
+  | 'santarush'
+  | 'relicrun'
+  | 'wattbastion'
+  | 'skycourier'
+  | 'pedaltris';
 
 export interface RiderProfile {
   /** Functional Threshold Power in Watts (used to normalize difficulty across riders) */
