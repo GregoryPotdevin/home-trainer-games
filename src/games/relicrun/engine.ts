@@ -31,39 +31,47 @@ import {
   lerp,
   type ObstacleKind,
 } from './constants';
+import { createExplorer } from './explorer';
 import { createRelicTextures } from './textures';
 
 const CSS = `
-.rr-panel{position:absolute;background:linear-gradient(160deg,rgba(30,36,28,.74),rgba(18,22,16,.64));backdrop-filter:blur(9px);
- -webkit-backdrop-filter:blur(9px);border:1px solid rgba(232,196,120,.45);border-radius:14px;color:#fbf3df;
- box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);padding:10px 14px}
-.rr-power{left:16px;top:68px;min-width:170px}
-.rr-w{font-size:40px;font-weight:800;line-height:1}.rr-w small{font-size:16px;opacity:.8;margin-left:3px}
-.rr-sub{display:flex;gap:14px;margin-top:8px;font-size:13px;font-weight:700;opacity:.92}
-.rr-sub span b{font-size:17px}
-.rr-boulder{left:50%;top:66px;transform:translateX(-50%);width:min(460px,56vw);text-align:center}
-.rr-bl{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
-.rr-bbar{position:relative;height:12px;margin-top:6px;border-radius:7px;background:rgba(255,255,255,.12);overflow:hidden}
-.rr-bfill{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(90deg,#ff3b3b,#ff9a3b 40%,#ffe066 70%,#5fe38a)}
-.rr-score{right:16px;top:68px;text-align:right}
-.rr-sc{font-size:30px;font-weight:900;color:#ffd166;text-shadow:0 0 12px rgba(255,190,60,.45)}
-.rr-lives{font-size:13px;margin-top:4px;letter-spacing:.06em}
-.rr-zone{font-size:11px;opacity:.85;letter-spacing:.08em;text-transform:uppercase;margin-top:2px}
-.rr-action{left:50%;bottom:104px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 18px;min-width:300px;justify-content:center}
-.rr-action-t{font-size:20px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+.rr-pill{position:absolute;background:rgba(24,28,22,.72);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+ border:1px solid rgba(232,196,120,.52);border-radius:999px;color:#fbf3df;
+ box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14);pointer-events:none}
+.rr-top{left:50%;top:56px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:6px 14px;
+ font-size:12px;font-weight:800;white-space:nowrap;max-width:calc(100vw - 16px);overflow:hidden}
+.rr-top b{font-size:14px;color:#fff7e4}
+.rr-sep{width:1px;height:15px;background:rgba(232,196,120,.3)}
+.rr-boulder{display:flex;align-items:center;gap:7px}
+.rr-bbar{position:relative;width:110px;height:8px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden}
+.rr-bfill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#ff3b3b,#ff9a3b 40%,#ffe066 70%,#5fe38a)}
+.rr-sc{color:#ffd166;text-shadow:0 0 8px rgba(255,190,60,.45)}
+.rr-zone{font-size:10px;opacity:.82;letter-spacing:.06em;text-transform:uppercase}
+.rr-action{left:50%;bottom:98px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:8px 18px;
+ white-space:nowrap;max-width:calc(100vw - 16px);justify-content:center}
+.rr-action-t{font-size:17px;font-weight:900;letter-spacing:.05em;text-transform:uppercase}
 .rr-action.jump .rr-action-t{color:#7fe8ff;text-shadow:0 0 12px rgba(80,220,255,.8)}
 .rr-action.slide .rr-action-t{color:#ffcf6b;text-shadow:0 0 12px rgba(255,180,60,.8)}
-.rr-action.now{border-color:#fff;box-shadow:0 0 24px rgba(255,255,255,.45)}
-.rr-cd{width:120px;height:8px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
+.rr-action.now{border-color:#fff;box-shadow:0 0 22px rgba(255,255,255,.45)}
+.rr-cd{width:96px;height:7px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
 .rr-cd>div{height:100%;background:#fff;border-radius:5px}
-.rr-toast{font-size:24px;font-weight:900;padding:8px 18px;border-radius:14px;background:rgba(24,20,12,.72);color:#ffe7a8;
- border:1px solid rgba(232,196,120,.5);animation:rrPop 1.6s ease-out forwards;white-space:nowrap}
+.rr-toast{font-size:21px;font-weight:900;padding:7px 16px;border-radius:999px;background:rgba(24,20,12,.8);color:#ffe7a8;
+ border:1px solid rgba(232,196,120,.55);animation:rrPop 1.8s ease-out forwards;white-space:nowrap}
 .rr-toast.bad{color:#ff8a7a}.rr-toast.good{color:#8dffb5}
 @keyframes rrPop{0%{transform:scale(.6);opacity:0}15%{transform:scale(1.06);opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
-.rr-end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:24px 34px;pointer-events:auto}
+.rr-end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:24px 34px;pointer-events:auto;border-radius:16px}
 .rr-end h2{margin:0 0 8px;color:#ffd166;font-size:28px}.rr-end p{margin:4px 0}
 .rr-end button{margin-top:14px;padding:10px 22px;border:0;border-radius:12px;background:#d98a2b;color:#fff;font-weight:800;cursor:pointer}
 .rr-vign{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 160px rgba(255,30,0,0);transition:box-shadow .2s}
+@media (max-width:760px){
+ .rr-top{top:52px;gap:7px;padding:5px 10px;font-size:11px}
+ .rr-top b{font-size:12px}
+ .rr-bbar{width:56px}
+ .rr-zone{display:none}
+ .rr-action{bottom:120px;padding:6px 14px}
+ .rr-action-t{font-size:14px}
+ .rr-cd{width:64px}
+}
 `;
 
 interface Obstacle {
@@ -247,43 +255,9 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   }
   const sceneryWrap = 6 * 45;
 
-  // ---------- Explorer ----------
-  const explorer = new THREE.Group();
-  scene.add(explorer);
-  const khaki = new THREE.MeshStandardMaterial({ color: 0xc9a86a, roughness: 0.85 });
-  const darkKhaki = new THREE.MeshStandardMaterial({ color: 0x7a6640, roughness: 0.9 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xe6b48c, roughness: 0.7 });
-  const leather = new THREE.MeshStandardMaterial({ color: 0x6b3e1e, roughness: 0.6 });
-  const body = new THREE.Group();
-  body.position.y = 1.0;
-  explorer.add(body);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.36), khaki);
-  torso.position.y = 0.55;
-  body.add(torso);
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.3), leather);
-  pack.position.set(0, 0.6, 0.32);
-  body.add(pack);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), skin);
-  head.position.y = 1.15;
-  body.add(head);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 18), leather);
-  brim.position.y = 1.3;
-  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.22, 14), leather);
-  crown.position.y = 1.42;
-  body.add(brim, crown);
-  const mkLimb = (len: number, w: number, mat: THREE.Material, x: number, y: number) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, y, 0);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, w), mat);
-    m.position.y = -len / 2;
-    pivot.add(m);
-    body.add(pivot);
-    return pivot;
-  };
-  const legL = mkLimb(0.95, 0.2, darkKhaki, -0.17, 0.18);
-  const legR = mkLimb(0.95, 0.2, darkKhaki, 0.17, 0.18);
-  const armL = mkLimb(0.7, 0.15, khaki, -0.4, 0.88);
-  const armR = mkLimb(0.7, 0.15, khaki, 0.4, 0.88);
+  // ---------- Sculpted Explorer ----------
+  const explorer = createExplorer();
+  scene.add(explorer.root);
 
   // Shadow blob
   const shadow = new THREE.Mesh(
@@ -386,20 +360,25 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   const kinds: ObstacleKind[] = ['chasm', 'lintel', 'spikes', 'barricade', 'lintel', 'chasm'];
   let kindIdx = 0;
 
-  // ---------- HUD ----------
+  // ---------- HUD (1 sleek top pill — zero overlap!) ----------
   const hud = document.createElement('div');
   hud.innerHTML = `
   <div class="rr-vign" data-k="vign"></div>
-  <div class="rr-panel rr-power"><div class="rr-w">⚡ <span data-k="w">0</span><small>W</small></div>
-    <div class="rr-sub"><span><b data-k="rpm">0</b> RPM</span><span>↗ <b data-k="grade">0</b>%</span></div></div>
-  <div class="rr-panel rr-boulder"><div class="rr-bl">Distance rocher : <span data-k="bd">12</span> m</div>
-    <div class="rr-bbar"><div class="rr-bfill" data-k="bf"></div></div></div>
-  <div class="rr-panel rr-score"><div class="rr-sc"><span data-k="sc">0</span> 🪙</div>
-    <div class="rr-lives" data-k="lives"></div><div class="rr-zone" data-k="zone"></div></div>
-  <div class="rr-panel rr-action" data-k="act"><div class="rr-action-t" data-k="actt">Cours !</div><div class="rr-cd"><div data-k="cd"></div></div></div>`;
+  <div class="rr-pill rr-top">
+    <span>⚡ <b data-k="w">0</b>W</span>
+    <span><b data-k="ftp">0</b>%</span>
+    <span>↗ <b data-k="grade">0</b>%</span>
+    <span class="rr-sep"></span>
+    <span class="rr-boulder">🪨 <b data-k="bd">12</b>m<span class="rr-bbar"><span class="rr-bfill" data-k="bf"></span></span></span>
+    <span class="rr-sep"></span>
+    <span class="rr-sc"><b data-k="sc">0</b> 🪙</span>
+    <span data-k="lives"></span>
+    <span class="rr-zone" data-k="zone"></span>
+  </div>
+  <div class="rr-pill rr-action" data-k="act"><div class="rr-action-t" data-k="actt">Cours !</div><div class="rr-cd"><div data-k="cd"></div></div></div>`;
   overlay.appendChild(hud);
   const q = (k: string) => hud.querySelector(`[data-k="${k}"]`) as HTMLElement;
-  const ui = { w: q('w'), rpm: q('rpm'), grade: q('grade'), bd: q('bd'), bf: q('bf'), sc: q('sc'), lives: q('lives'), zone: q('zone'), act: q('act'), actt: q('actt'), cd: q('cd'), vign: q('vign') };
+  const ui = { w: q('w'), ftp: q('ftp'), grade: q('grade'), bd: q('bd'), bf: q('bf'), sc: q('sc'), lives: q('lives'), zone: q('zone'), act: q('act'), actt: q('actt'), cd: q('cd'), vign: q('vign') };
   const toast = createToaster(overlay, 'rr-toast');
 
   // ---------- State ----------
@@ -419,7 +398,6 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   let prevHigh = false;
   let adrenaline = 0;
   let stumble = 0;
-  let runPhase = 0;
   let over = false;
   let endEl: HTMLDivElement | null = null;
   let hudT = 0;
@@ -453,7 +431,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     bridge.reportScore(Math.round(score), { distance: Math.round(distance) });
     bridge.setGrade(0, 0);
     endEl = document.createElement('div');
-    endEl.className = 'rr-panel rr-end';
+    endEl.className = 'rr-pill rr-end';
     endEl.innerHTML = `<h2>🪨 Écrasé par le rocher !</h2><p>Distance : <b>${Math.round(distance)} m</b></p>
       <p>Trésor : <b>${Math.round(score)}</b> 🪙</p><button type="button">Retenter l’expédition</button>`;
     endEl.querySelector('button')?.addEventListener('click', reset);
@@ -582,19 +560,8 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
       }
     }
 
-    // ---- Explorer animation ----
-    runPhase += dt * (4 + speed * 0.55);
-    const sw = Math.sin(runPhase);
-    explorer.position.set(0, y, 0);
-    const slideK = sliding ? 1 : 0;
-    body.rotation.x = damp(body.rotation.x, sliding ? -1.05 : -0.18 - speed * 0.006, 10, dt);
-    body.position.y = damp(body.position.y, sliding ? 0.45 : 1.0, 10, dt);
-    const airK = y > 0.05 ? 1 : 0;
-    legL.rotation.x = airK ? -0.9 : slideK ? -1.3 : sw * 0.95;
-    legR.rotation.x = airK ? 0.5 : slideK ? -1.5 : -sw * 0.95;
-    armL.rotation.x = airK ? -2.6 : -sw * 0.9;
-    armR.rotation.x = airK ? -2.4 : sw * 0.9;
-    body.position.y += airK ? 0 : Math.abs(Math.cos(runPhase)) * 0.06 * (1 - slideK);
+    // ---- Sculpted Explorer animation ----
+    explorer.update(dt, time, speed, y, sliding, stumble);
     shadow.scale.setScalar(1 / (1 + y * 0.4));
 
     // ---- Boulder ----
@@ -620,10 +587,11 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     }
     dustGeo.getAttribute('position').needsUpdate = true;
 
-    // ---- Camera (3/4 rear, boulder visible) ----
+    // ---- Camera (heroic 3/4 rear, boulder + explorer clearly visible) ----
     const danger = clamp(1 - boulderDist / 10, 0, 1);
-    camera.position.set(-5.6 + Math.sin(time * 0.5) * 0.3, 4.2 + y * 0.35, 9.5 + danger * 1.5);
-    camera.lookAt(0.6, 1.2 + y * 0.4, -7);
+    const isPortrait = (camera.aspect || 1) < 1.0;
+    camera.position.set((isPortrait ? -3.4 : -5.1) + Math.sin(time * 0.5) * 0.25, (isPortrait ? 4.4 : 3.8) + y * 0.35, (isPortrait ? 12.2 : 8.8) + danger * 1.4);
+    camera.lookAt(0.4, 1.25 + y * 0.38, -5.8);
     if (stumble > 0) camera.position.x += Math.sin(time * 60) * 0.08 * stumble;
 
     // Zone ambience
@@ -638,25 +606,25 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     if (hudT <= 0) {
       hudT = 0.08;
       ui.w.textContent = String(Math.round(t.fastPower));
-      ui.rpm.textContent = String(Math.round(t.cadence));
+      ui.ftp.textContent = String(Math.round(ratio * 100));
       ui.grade.textContent = (zoneInfo.grade >= 0 ? '+' : '') + zoneInfo.grade.toFixed(0);
       ui.bd.textContent = boulderDist.toFixed(0);
       ui.bf.style.width = `${clamp((boulderDist / BOULDER_MAX_DIST) * 100, 0, 100)}%`;
       ui.sc.textContent = Math.round(score).toLocaleString('fr-FR');
-      ui.lives.textContent = '❤️'.repeat(MAX_BOULDER_HITS - hits) + '🖤'.repeat(hits) + (combo > 1 ? `  ·  Combo x${combo}` : '');
+      ui.lives.textContent = '❤️'.repeat(MAX_BOULDER_HITS - hits) + '🖤'.repeat(hits) + (combo > 1 ? ` ×${combo}` : '');
       ui.zone.textContent = zoneInfo.zone.name;
       ui.vign.style.boxShadow = `inset 0 0 160px rgba(255,40,0,${(danger * 0.55).toFixed(2)})`;
       if (nearest && -nearest.z < OBSTACLE_TELEGRAPH_DIST) {
         const tta = -nearest.z / Math.max(speed, 1);
         const isJump = nearest.kind !== 'lintel';
         const now = isJump ? tta < 0.8 : tta < 1.3;
-        ui.act.className = `rr-panel rr-action ${isJump ? 'jump' : 'slide'}${now ? ' now' : ''}`;
+        ui.act.className = `rr-pill rr-action ${isJump ? 'jump' : 'slide'}${now ? ' now' : ''}`;
         ui.actt.textContent = isJump
           ? now ? '⬆ SPRINT ! SAUTE !' : `⬆ Saut dans ${(-nearest.z).toFixed(0)} m`
           : now ? '⬇ RELÂCHE ! GLISSE !' : `⬇ Glissade dans ${(-nearest.z).toFixed(0)} m`;
         ui.cd.style.width = `${clamp((1 - -nearest.z / OBSTACLE_TELEGRAPH_DIST) * 100, 0, 100)}%`;
       } else {
-        ui.act.className = 'rr-panel rr-action';
+        ui.act.className = 'rr-pill rr-action';
         ui.actt.textContent = sliding ? '⬇ Glissade…' : y > 0 ? '⬆ En l’air !' : '🏃 Cours !';
         ui.cd.style.width = '0%';
       }
