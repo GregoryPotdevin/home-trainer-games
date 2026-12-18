@@ -421,6 +421,8 @@
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.14);
   opacity: 0.85;
+  max-width: calc(100vw - 12px);
+  white-space: nowrap;
   transition: opacity 0.2s ease, background 0.2s ease;
 }
 
@@ -457,6 +459,18 @@
   width: 1px;
   height: 16px;
   background: rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 480px) {
+  .game-shell-bar {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .shell-btn {
+    padding: 5px 7px;
+    font-size: 0.7rem;
+    gap: 3px;
+  }
 }
 
 /* ===== Simulator Floating Bar (Demo Mode — Desktop & Mobile Touch) ===== */

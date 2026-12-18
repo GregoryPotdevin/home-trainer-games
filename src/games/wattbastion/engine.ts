@@ -35,7 +35,7 @@ const CSS = `
 .wb-opt{position:absolute;top:0;bottom:0;background:rgba(120,255,150,.32);border-left:1px solid #7dff9a;border-right:1px solid #7dff9a}
 .wb-state{font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.4)}
 .wb-state.optimal{color:#7dff9a}.wb-state.tempo{color:#ffe066}.wb-state.overcharge{color:#ff8a4a}.wb-state.cooling{color:#7cc8ff}.wb-state.low,.wb-state.brownout{color:#c9b89a}
-.wb-bottom{left:50%;bottom:80px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 10px;
+.wb-bottom{left:50%;bottom:98px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 10px;
  max-width:calc(100vw - 16px);white-space:nowrap}
 .wb-slots{display:flex;align-items:center;gap:4px}
 .wb-slot{width:28px;height:28px;border-radius:8px;border:1px solid rgba(184,135,63,.5);background:rgba(0,0,0,.35);
@@ -56,8 +56,8 @@ const CSS = `
 .wb-heat.on{opacity:1}
 .wb-heat>div{height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff4d3a)}
 @keyframes wbGlow{from{transform:scale(1)}to{transform:scale(1.04)}}
-.wb-toast{font-size:20px;font-weight:900;padding:7px 16px;border-radius:999px;background:rgba(28,20,12,.82);border:1px solid #d6a452;color:#ffe2a0;
- animation:wbPop 1.8s ease-out forwards;white-space:nowrap;text-shadow:0 2px 8px #000}
+.wb-toast{font-size:20px;font-weight:900;padding:7px 16px;border-radius:999px;background:rgba(28,20,12,.86);border:1px solid #d6a452;color:#ffe2a0;
+ animation:wbPop 2.2s ease-out forwards;white-space:nowrap;text-shadow:0 2px 8px #000}
 .wb-toast.boss{color:#ff7a5a}.wb-toast.cool{color:#8fd4ff}.wb-toast.good{color:#8dffb5}
 @keyframes wbPop{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.06);opacity:1}80%{opacity:1}100%{opacity:0}}
 .wb-end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:22px 30px;pointer-events:auto;border-radius:16px}
@@ -67,7 +67,7 @@ const CSS = `
  .wb-top b{font-size:12px}
  .wb-pbar{width:40px}
  .wb-state,.wb-score-wrap{display:none}
- .wb-bottom{bottom:118px;gap:7px;padding:4px 8px}
+ .wb-bottom{bottom:120px;gap:7px;padding:4px 8px}
  .wb-next{min-width:58px}
  .wb-sprint{min-width:92px}
  .wb-toast{font-size:16px;padding:6px 12px}
@@ -618,6 +618,8 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
 
   let overclockTimer = 0;
   let sprintGrace = 0;
+  let surgeCd = 0;
+  let emaPower = 0;
   let readyNotified = false;
   overMeter = 55;
 
@@ -629,7 +631,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     enemies = []; towers = []; shots = []; fx = [];
     wave = 0; waveTime = 0; prep = WAVE_PREP_SEC; spawnQueue = []; fortressHp = FORTRESS_MAX_HP; coins = STARTING_COINS;
     score = 0; kills = 0; overMeter = 55; heat = 0; cooling = 0; choiceT = 0; over = false;
-    overclockTimer = 0; sprintGrace = 0; readyNotified = false;
+    overclockTimer = 0; sprintGrace = 0; surgeCd = 0; emaPower = 0; readyNotified = false;
     endEl?.remove(); endEl = null;
     toast('🏰 Pédale + sprinte pour foudroyer !', '', 2400);
   };
@@ -649,8 +651,8 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
 
   toast('🏰 Pédale + sprinte pour foudroyer !', '', 2400);
 
-  camera.position.set(0, 22, 27);
-  camera.lookAt(0, 0, -1);
+  camera.position.set(0, 26, 33);
+  camera.lookAt(0, -0.5, -1);
 
   const tmp = new THREE.Vector3();
   const tmp2 = new THREE.Vector3();
@@ -658,10 +660,13 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
   stage.start((dt, time) => {
     const t = bridge.getTelemetry();
     const r = t.ftpRatio;
+    if (emaPower === 0) emaPower = t.fastPower;
+    emaPower = damp(emaPower, t.fastPower, 0.45, dt);
 
     // ---- Power economy ----
     overclockTimer = Math.max(0, overclockTimer - dt);
     sprintGrace = Math.max(0, sprintGrace - dt);
+    surgeCd = Math.max(0, surgeCd - dt);
     if (cooling > 0) {
       cooling -= dt;
       zoneState = 'cooling';
@@ -689,18 +694,21 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
       overMeter = Math.min(100, overMeter + dt * baseRate * (enemyDanger ? 1.5 : 1.0));
       if (overMeter >= 100 && !readyNotified) {
         readyNotified = true;
-        toast('⚡ Frappe prête — SPRINT !', 'good', 1800);
+        toast('⚡ Frappe prête — SPRINT !', 'good', 2200);
       }
     }
-    const surgeEdge = t.isSurging && !prevSurge;
+    const rawSpike = t.rawPower - emaPower >= 60 && t.rawPower >= 140;
+    const fastSpike = t.fastPower - emaPower >= 38 && t.fastPower >= 130;
+    const surgeEdge = ((t.isSurging && !prevSurge) || rawSpike || fastSpike) && surgeCd <= 0;
     prevSurge = t.isSurging;
     if (!over && surgeEdge) {
+      surgeCd = 1.4;
       sprintGrace = 3.2; // Never punish a punchy sprint with coil heat
       if (overMeter >= 100) {
         overMeter = 0;
         readyNotified = false;
         overclockTimer = 4.0;
-        toast('⚡ FRAPPE ARCANIQUE ! +Overclock', 'good', 2000);
+        toast('⚡ FRAPPE ARCANIQUE ! +Overclock', 'good', 2200);
         bridge.audio.playBoost();
         for (const e of enemies) {
           if (!e.alive) continue;
@@ -714,7 +722,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
         overclockTimer = Math.max(overclockTimer, 2.5);
         addRing(new THREE.Vector3(0, 2.7, -8.6), 0x7fe8ff, 7);
         bridge.audio.playPowerup();
-        toast('⚡ Surplus éclair ! +20% Frappe', '', 1300);
+        toast('⚡ Surplus éclair ! +20% Frappe', '', 2000);
       }
     }
 
@@ -931,15 +939,22 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
       c.position.x += dt * 1.2;
       if (c.position.x > 70) c.position.x = -70;
     }
-    // Responsive camera: fits the entire floating island in BOTH portrait & landscape
+    // Responsive camera: true FOV framing so the entire island fits BOTH portrait & landscape
     const aspect = camera.aspect || 1;
     const isPortrait = aspect < 1.0;
-    const camDist = isPortrait ? 27 / Math.max(0.42, aspect * 0.96) : 25.5;
-    const camHeight = isPortrait ? 24 + (1 - aspect) * 14 : 21.5;
-    camera.position.x = Math.sin(time * 0.08) * (isPortrait ? 1.2 : 2.5);
-    camera.position.y = damp(camera.position.y, camHeight, 4, dt);
-    camera.position.z = damp(camera.position.z, camDist, 4, dt);
-    camera.lookAt(0, isPortrait ? 1.0 : -0.6, -1);
+    const halfTanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfTanH = halfTanV * aspect;
+    // Ensure island width (±20.5) AND height/depth (±14.5) fit comfortably inside the safe frame
+    const distForWidth = 20.5 / Math.max(0.14, halfTanH);
+    const distForHeight = 15.5 / halfTanV;
+    const targetDist = Math.max(distForWidth, distForHeight) * 1.04;
+    const pitchRad = isPortrait ? 0.88 : 0.68;
+    const camZ = Math.cos(pitchRad) * targetDist;
+    const camY = Math.sin(pitchRad) * targetDist;
+    camera.position.x = Math.sin(time * 0.08) * (isPortrait ? 0.8 : 2.2);
+    camera.position.y = damp(camera.position.y, camY, 6, dt);
+    camera.position.z = damp(camera.position.z, camZ, 6, dt);
+    camera.lookAt(0, isPortrait ? 0.5 : -0.4, -1.2);
 
     // ---- HUD (2 slim pills) ----
     hudT -= dt;
