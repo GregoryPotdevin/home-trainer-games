@@ -5,7 +5,6 @@ import { createBastionTextures } from './textures';
 import {
   AUTO_CHOICE_DURATION_SEC,
   BROWNOUT_WATTS,
-  CADENCE_TESLA_THRESHOLD,
   ENEMY_SPECS,
   FORTRESS_MAX_HP,
   LEFT_LANE_WAYPOINTS,
@@ -561,12 +560,12 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     bridge.audio.playLevelUp();
   };
 
-  const desiredType = (cadence: number): TowerType =>
-    cadence >= CADENCE_TESLA_THRESHOLD ? 'tesla' : cadence >= 76 ? 'cannon' : 'mortar';
+  const desiredType = (ftpRatio: number): TowerType =>
+    ftpRatio >= 1.0 ? 'tesla' : ftpRatio >= 0.75 ? 'cannon' : 'mortar';
 
-  /** Next automatic build/upgrade action (cadence picks the tower family). */
-  const nextAction = (cadence: number): { kind: 'build' | 'upgrade'; type: TowerType; padId: number; cost: number } | null => {
-    const type = desiredType(cadence);
+  /** Next automatic build/upgrade action (% FTP picks the tower family). */
+  const nextAction = (ftpRatio: number): { kind: 'build' | 'upgrade'; type: TowerType; padId: number; cost: number } | null => {
+    const type = desiredType(ftpRatio);
     const used = new Set(towers.map((t) => t.padId));
     const free = [...TOWER_PADS].filter((p) => !used.has(p.id)).sort((a, b) => b.priority - a.priority);
     if (free.length > 0 && towers.length < 6 + wave) {
@@ -585,7 +584,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     <span>V<b data-k="wave">1</b>/${TOTAL_CAMPAIGN_WAVES}</span>
     <span class="wb-sep"></span>
     <span class="wb-pw"><b data-k="w">0</b>W<span class="wb-pbar"><span class="wb-opt" data-k="opt"></span><div data-k="pbar"></div></span></span>
-    <span><b data-k="rpm">0</b> rpm</span>
+    <span><b data-k="rpm">0</b>% FTP</span>
     <span class="wb-state" data-k="state">—</span>
     <span class="wb-sep"></span>
     <span>❤️ <b data-k="hp">${FORTRESS_MAX_HP}</b></span>
@@ -594,9 +593,9 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
   </div>
   <div class="wb-pill wb-bottom">
     <div class="wb-slots">
-      <div class="wb-slot" data-k="s-mortar" title="Mortier Cryo (<76 RPM)">❄️</div>
-      <div class="wb-slot" data-k="s-cannon" title="Canon Laiton (76–87 RPM)">💣</div>
-      <div class="wb-slot" data-k="s-tesla" title="Tour Tesla (88+ RPM)">⚡</div>
+      <div class="wb-slot" data-k="s-mortar" title="Mortier Cryo (<75% FTP)">❄️</div>
+      <div class="wb-slot" data-k="s-cannon" title="Canon Laiton (75–99% FTP)">💣</div>
+      <div class="wb-slot" data-k="s-tesla" title="Tour Tesla (100%+ FTP)">⚡</div>
     </div>
     <div class="wb-next"><span data-k="nexts">0/0</span><div class="wb-cbar"><div data-k="cbar"></div></div></div>
     <span class="wb-sep"></span>
@@ -727,12 +726,12 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     }
 
     // ---- Auto build ----
-    const act = nextAction(t.cadence);
+    const act = nextAction(r);
     if (!over && act && coins >= act.cost) {
       choiceT += dt;
       if (choiceT >= AUTO_CHOICE_DURATION_SEC) {
         choiceT = 0;
-        const fresh = nextAction(t.cadence);
+        const fresh = nextAction(r);
         if (fresh && coins >= fresh.cost) {
           coins -= fresh.cost;
           if (fresh.kind === 'build') {
@@ -962,7 +961,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
       hudT = 0.1;
       ui.wave.textContent = String(Math.max(1, wave));
       ui.w.textContent = String(Math.round(t.fastPower));
-      ui.rpm.textContent = String(Math.round(t.cadence));
+      ui.rpm.textContent = String(Math.round(r * 100));
       ui.pbar.style.width = `${clamp((r / 1.5) * 100, 0, 100)}%`;
       ui.opt.style.left = `${(0.65 / 1.5) * 100}%`;
       ui.opt.style.width = `${((1.28 - 0.65) / 1.5) * 100}%`;
@@ -975,7 +974,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
       ui.coins.textContent = String(Math.floor(coins));
       ui.score.textContent = String(score);
 
-      const dt2 = desiredType(t.cadence);
+      const dt2 = desiredType(r);
       ui.sm.classList.toggle('on', dt2 === 'mortar');
       ui.sc.classList.toggle('on', dt2 === 'cannon');
       ui.st.classList.toggle('on', dt2 === 'tesla');

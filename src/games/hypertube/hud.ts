@@ -1060,8 +1060,8 @@ export function createHyperTubeHud(
             <div class="ht-cadence-needle" style="left: 0%"></div>
           </div>
           <div class="ht-cadence-label-row">
-            <span>BOOST CADENCE ZONE</span>
-            <span class="ht-cadence-status">90+ RPM</span>
+            <span>BOOST POWER ZONE</span>
+            <span class="ht-cadence-status">98%+ FTP</span>
           </div>
         </div>
         <div class="ht-shield-wrap">
@@ -1339,7 +1339,7 @@ export function createHyperTubeHud(
     // 3. Bottom-Left Telemetry + Cadence Boost Zone + Hull Shield Bar
     wattsValEl.textContent = String(Math.round(state.powerWatts));
     rpmValEl.textContent = String(Math.round(state.cadenceRpm));
-    const rpmFrac = Math.min(1, Math.max(0, state.cadenceRpm / 130));
+    const rpmFrac = Math.min(1, Math.max(0, (state.powerWatts / 250) / 1.3));
     cadenceNeedleEl.style.left = `${(rpmFrac * 100).toFixed(1)}%`;
 
     if (state.inBoostCadenceZone) {
@@ -1347,7 +1347,7 @@ export function createHyperTubeHud(
       cadenceStatusEl.textContent = 'BOOST READY';
     } else {
       cadenceWrapEl.classList.remove('is-ready');
-      cadenceStatusEl.textContent = '90+ RPM';
+      cadenceStatusEl.textContent = '98%+ FTP';
     }
 
     const shieldClamped = Math.max(0, Math.min(100, state.hullShield));

@@ -6,8 +6,6 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import type { GameBridge, GameModule, MountedGame } from '../../core/types';
 import { createSynthAudio } from './audio';
 import {
-  CADENCE_HARMONY_MAX,
-  CADENCE_HARMONY_MIN,
   CADENCE_HARMONY_MULTIPLIER,
   ftpRatioToLaneCoord,
   LANES,
@@ -38,11 +36,11 @@ export const synthpedalGame: GameModule = {
     description:
       'Glissez sur une autoroute synthwave à 4 voies colorées (Z2 Cyan, Z3 Vert, Z4 Ambre, Z5 Magenta). Modulez précisément vos watts pour frapper les notes, tenir les rails d’effort et pulvériser les portails néon — appuyer trop fort vous fait dépasser la voie !',
     previewImage: './previews/synthpedal.jpg',
-    workoutType: 'Précision de zones (Z2–Z5) & Cadence 82–98 RPM',
+    workoutType: 'Précision de zones (Z2–Z5 · 100 % watts)',
     accentColor: '#ff24dc',
     controlsSummary: {
       power: 'Position latérale sur les 4 voies : Z2 (<72% FTP), Z3 (72–90%), Z4 (90–108%), Z5 (≥108%)',
-      cadence: 'Zone Harmonie 82–98 RPM : aura Overdrive dorée + multiplicateur x1.5 sur les combos',
+      cadence: 'Stabilité dans la cible en watts : aura Overdrive dorée + multiplicateur x1.5',
       resistance: 'Pente FTMS synchronisée avec la musique (-1 % en pont Cyan jusqu’à +5 % en refrain Magenta)',
     },
   },
@@ -278,8 +276,7 @@ export const synthpedalGame: GameModule = {
       }
 
       const activeLane = THREE.MathUtils.clamp(Math.round(laneCoord), 0, 3) as LaneIndex;
-      const harmonyActive =
-        telemetry.cadence >= CADENCE_HARMONY_MIN && telemetry.cadence <= CADENCE_HARMONY_MAX;
+      const harmonyActive = telemetry.ftpRatio >= 0.60 && telemetry.ftpRatio <= 1.25 && laneVelocity * laneVelocity < 1.2;
 
       if (!paused) {
         elapsed += dt;

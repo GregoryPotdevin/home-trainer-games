@@ -8,7 +8,6 @@ import {
   ALT_MIN,
   BASE_SPEED,
   BOOST_SPEED_BONUS,
-  CADENCE_SPLIT_RPM,
   DELIVERIES_PER_TOUR,
   DELIVERY_TIME_EXPRESS,
   DELIVERY_TIME_NORMAL,
@@ -318,7 +317,7 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
   hud.innerHTML = `
   <div class="sc-panel sc-power">
     <div class="sc-w"><span data-k="w">0</span><small>W</small></div>
-    <div class="sc-sub"><span><b data-k="rpm">0</b> RPM</span><span><b data-k="spd">0</b> km/h</span></div>
+    <div class="sc-sub"><span><b data-k="rpm">0</b>% FTP</span><span><b data-k="spd">0</b> km/h</span></div>
   </div>
   <div class="sc-panel sc-top">
     <div class="sc-timer" data-k="timer">95s</div>
@@ -338,8 +337,8 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
     <div class="sc-alt-hint" data-k="hint">—</div>
   </div>
   <div class="sc-panel sc-split" data-k="split">
-    <span class="sc-pill scenic" data-k="ps">🌿 Panoramique &lt;${CADENCE_SPLIT_RPM} RPM</span>
-    <span class="sc-pill express" data-k="pe">⚡ Express ${CADENCE_SPLIT_RPM}+ RPM</span>
+    <span class="sc-pill scenic" data-k="ps">🌿 Panoramique &lt;85% FTP</span>
+    <span class="sc-pill express" data-k="pe">⚡ Express 85%+ FTP</span>
   </div>`;
   overlay.appendChild(hud);
   const q = (k: string) => hud.querySelector(`[data-k="${k}"]`) as HTMLElement;
@@ -415,11 +414,11 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
   stage.start((dt, time) => {
     const t = bridge.getTelemetry();
     const ratio = t.ftpRatio;
-    const isExpressLane = t.cadence >= CADENCE_SPLIT_RPM;
+    const isExpressLane = ratio >= 0.85;
 
-    // Speed scales with cadence + sprint boost
+    // Speed scales with % FTP + sprint boost
     boost = damp(boost, t.isSurging ? 1 : 0, t.isSurging ? 5 : 2, dt);
-    const cadNorm = clamp((t.cadence - 55) / 50, 0, 1);
+    const cadNorm = clamp((ratio - 0.35) / 0.85, 0, 1);
     const targetSpeed = over ? 0 : lerp(BASE_SPEED, MAX_SPEED, cadNorm) + boost * BOOST_SPEED_BONUS;
     speed = damp(speed, targetSpeed, 2.2, dt);
 
@@ -466,7 +465,7 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
       bank,
       yaw,
       ftpRatio: ratio,
-      cadenceRpm: t.cadence,
+      cadenceRpm: t.isPedaling ? 60 + ratio * 45 : 0,
       speed,
       boostIntensity: boost,
       dt,
@@ -590,7 +589,7 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
     if (hudT <= 0) {
       hudT = 0.08;
       ui.w.textContent = String(Math.round(t.fastPower));
-      ui.rpm.textContent = String(Math.round(t.cadence));
+      ui.rpm.textContent = String(Math.round(ratio * 100));
       ui.spd.textContent = String(Math.round(speed * 1.4));
       ui.timer.textContent = `${Math.ceil(timer)}s`;
       ui.timer.classList.toggle('low', timer < 20);

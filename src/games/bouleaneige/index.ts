@@ -14,7 +14,7 @@ export const bouleANeigeGame: GameModule = {
     accentColor: '#e8b95c',
     controlsSummary: {
       power: 'Fait éclore les 30 structures du village · Petite relance = Tourbillon de Neige Dorée',
-      cadence: 'Fait tourner la clé en laiton, les rouages, la mélodie et tourbillonner la neige',
+      cadence: 'Tout suit tes watts : clé en laiton, rouages, mélodie et neige dorée au sprint',
       resistance: 'Ultra-douce et apaisante (0 % à +0,8 % max)',
     },
   },

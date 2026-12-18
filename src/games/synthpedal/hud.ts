@@ -637,7 +637,7 @@ export function createSynthHud(
           <div class="sp-stat-val sp-mono" data-el="sumCombo">x0</div>
         </div>
         <div class="sp-stat-box">
-          <div class="sp-stat-label">HARMONY RPM</div>
+          <div class="sp-stat-label">STABILITÉ</div>
           <div class="sp-stat-val sp-mono" data-el="sumHarmony">0%</div>
         </div>
       </div>

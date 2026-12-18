@@ -1,4 +1,4 @@
-import { FTP_MAX, FTP_MIN, MAX_SHIELDS, SMASH_CADENCE_THRESHOLD } from './constants';
+import { FTP_MAX, FTP_MIN, MAX_SHIELDS } from './constants';
 
 export interface HudState {
   watts: number;
@@ -525,7 +525,7 @@ export function createHud(container: HTMLElement, onContinue: () => void): HudCo
           </div>
           <div class="wb-rail-labels">
             <span data-el="ftpMin">35%</span>
-            <span class="wb-smash-tag" data-el="smashTag">⚡ SMASH ${SMASH_CADENCE_THRESHOLD}+ RPM</span>
+            <span class="wb-smash-tag" data-el="smashTag">⚡ SMASH 105%+ FTP</span>
             <span data-el="ftpMax">125%</span>
           </div>
         </div>

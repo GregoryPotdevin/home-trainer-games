@@ -14,7 +14,7 @@ export const aeroglideGame: GameModule = {
     accentColor: '#f59e0b',
     controlsSummary: {
       power: 'Contrôle directement l’altitude du planeur (35 % à 125 % FTP)',
-      cadence: 'Règle la vitesse de croisière + boost doré au-delà de 90 RPM',
+      cadence: 'Vitesse & boost doré (+20 %) uniquement aux watts (≥ 90 % FTP ou sprint)',
       resistance: 'Vent de face dans les nuages (+5 %) · Portance en anneau (-2 %)',
     },
   },

@@ -351,7 +351,7 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
     const danger = phase === 'rush' ? clamp(1 - (gap - DANGER_GAP_METERS) / 8, 0, 1) : 0;
 
     village.update(dt, speed, phase, phase === 'rush' ? RUSH_DURATION_SEC - phaseTime : SAFE_DURATION_SEC - phaseTime);
-    santa.update(dt, speed, t.cadence, ratio, sack / SACK_CAPACITY + 0.3, danger, t.isSurging || isSurge);
+    santa.update(dt, speed, t.isPedaling ? 55 + speed * 4 : 0, ratio, sack / SACK_CAPACITY + 0.3, danger, t.isSurging || isSurge);
     kids.update(dt, gap, hordeSpeed, phase === 'safe', isSurge, danger, village.getSafeArchZ());
     gifts.update(
       dt,

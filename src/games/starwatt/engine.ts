@@ -9,9 +9,6 @@ import {
   ALTITUDE_FTP_MIN,
   BARREL_ROLL_DURATION,
   BOSS_INTERVAL_SEC,
-  LOCK_CADENCE_MIN_RPM,
-  LOCK_CADENCE_OPT_MAX,
-  LOCK_CADENCE_OPT_MIN,
   MAX_LOCK_TARGETS,
   MISSILE_CHARGE_LOCK_BONUS,
   MISSILE_CHARGE_RATE_BASE,
@@ -607,9 +604,8 @@ export function mountStarWatt(container: HTMLElement, bridge: GameBridge): Mount
     shipVx = (shipX - prevX) / dt;
 
     // 2. Cadence Lock-On & Sprint Missile Charging
-    const cadenceLocked = tel.cadence >= LOCK_CADENCE_MIN_RPM;
-    const cadenceOptimal =
-      tel.cadence >= LOCK_CADENCE_OPT_MIN && tel.cadence <= LOCK_CADENCE_OPT_MAX;
+    const cadenceLocked = tel.ftpRatio >= 0.55;
+    const cadenceOptimal = tel.ftpRatio >= 0.80 && tel.ftpRatio <= 1.20;
 
     if (barrelRollTimer > 0) {
       barrelRollTimer = Math.max(0, barrelRollTimer - dt);
@@ -904,7 +900,7 @@ export function mountStarWatt(container: HTMLElement, bridge: GameBridge): Mount
     collectLockTargets(cadenceLocked);
 
     fireCooldown -= dt;
-    const canFire = cadenceLocked || tel.cadence >= 52;
+    const canFire = tel.isPedaling || tel.ftpRatio >= 0.25;
     if (canFire && fireCooldown <= 0 && (lockedTargets.length > 0 || enemies.length > 0 || boss)) {
       fireCooldown = cadenceOptimal ? 0.145 : cadenceLocked ? 0.195 : 0.34;
       muzzleFlashTimer = 0.1;

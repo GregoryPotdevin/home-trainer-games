@@ -14,7 +14,7 @@ export const etoileNoelGame: GameModule = {
     accentColor: '#f6c862',
     controlsSummary: {
       power: 'Fait glisser le traîneau et charge la Magie de Noël dès 70 W',
-      cadence: 'Un doux élan (75+ RPM) déclenche une Bénédiction d’Étoile',
+      cadence: 'Une douce poussée en watts (+15 %) déclenche une Bénédiction d’Étoile',
       resistance: 'Ultra-douce (0 % à +1,5 % max) pour une balade sans effort',
     },
   },

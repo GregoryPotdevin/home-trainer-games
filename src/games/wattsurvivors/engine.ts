@@ -346,7 +346,7 @@ export function mountWattSurvivors(
 
     hud.showBanner(
       'WATT SURVIVORS 3D',
-      'WATTS = PUISSANCE ARCANIQUE · 90+ RPM = ESQUIVE AGILE',
+      'WATTS = PUISSANCE & ESQUIVE · SPRINT = NOVA',
       'cyan',
       2800,
     );
@@ -498,8 +498,8 @@ export function mountWattSurvivors(
 
     const telemetry = bridge.getTelemetry();
     const ftpRatio = Math.max(0, telemetry.ftpRatio);
-    const cadence = Math.max(0, telemetry.cadence);
-    const isAgileDodge = cadence >= 90 || telemetry.isSurging;
+    const cadence = Math.max(0, telemetry.ftpRatio * 95);
+    const isAgileDodge = ftpRatio >= 0.88 || telemetry.isSurging;
 
     // Handle Run Summary / Auto Pedal-to-Restart
     if (runSummary) {
@@ -603,10 +603,7 @@ export function mountWattSurvivors(
     sprintCharge = Math.min(1, sprintCharge + novaChargeRate * dt);
 
     // Check Sprint Nova Trigger on Surge!
-    const surgeHit =
-      telemetry.isSurging ||
-      ftpRatio >= 1.15 ||
-      (ftpRatio >= 1.02 && cadence >= 95);
+    const surgeHit = telemetry.isSurging || ftpRatio >= 1.12;
     if (sprintCharge >= 1.0 && novaCooldown <= 0 && surgeHit && !upgradeChoice) {
       triggerSprintNova(waveScale);
     }
@@ -615,7 +612,7 @@ export function mountWattSurvivors(
     // A. CADENCE-DRIVEN INTELLIGENT HERO KITING & EVASIVE DODGING
     // =========================================================================
     // Cadence controls kiting radius & agility!
-    const cadenceNorm = THREE.MathUtils.clamp((cadence - 55) / 50, 0, 1.15);
+    const cadenceNorm = THREE.MathUtils.clamp((ftpRatio - 0.35) / 0.65, 0, 1.15);
     const targetOrbitRadius = isAgileDodge
       ? THREE.MathUtils.lerp(7.6, 10.2, Math.min(1, (cadence - 88) / 22))
       : cadence >= 70

@@ -14,7 +14,7 @@ export const santaRushGame: GameModule = {
     accentColor: '#e53935',
     controlsSummary: {
       power: 'Garde la horde derrière toi ; au-dessus de la cible, les cadeaux tombent de la hotte',
-      cadence: 'Fait pédaler le Père Noël (et gigoter la hotte)',
+      cadence: 'Accélère au-dessus de la cible pour faire pleuvoir les cadeaux !',
       resistance: 'Pente +1,8 % à +4 % par vague, +0,8 % en Sprint Sucre d’Orge',
     },
   },

@@ -14,7 +14,7 @@ export const relicRunGame: GameModule = {
     accentColor: '#d9a441',
     controlsSummary: {
       power: 'Vitesse de course : tiens le rocher à distance',
-      cadence: 'Sprint (pic de watts) = saut · relâcher ≤ 62 % FTP = glissade',
+      cadence: 'Pic de watts (sprint) = saut · relâcher ≤ 62 % FTP = glissade',
       resistance: 'Escaliers du temple +7 à +8 %, descentes −2 %',
     },
   },

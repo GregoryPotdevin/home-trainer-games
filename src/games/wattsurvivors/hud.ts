@@ -827,7 +827,7 @@ export function createWattSurvivorsHud(
           <div class="ws-sprint-frame" data-el="sprint-frame">
             <div class="ws-sprint-fill" data-el="sprint-fill" style="width:0%"></div>
           </div>
-          <div class="ws-cadence-hint" data-el="cadence-hint">90+ RPM : Esquive Agile</div>
+          <div class="ws-cadence-hint" data-el="cadence-hint">88%+ FTP : Esquive Agile</div>
         </div>
       </div>
     </div>
@@ -1074,7 +1074,7 @@ export function createWattSurvivorsHud(
     cadenceHint.classList.toggle('agile', s.isAgileDodge);
     cadenceHint.textContent = s.isAgileDodge
       ? '⚡ ESQUIVE AGILE ACTIVE !'
-      : '90+ RPM : Esquive & Aimant';
+      : '88%+ FTP : Esquive & Aimant';
 
     // Sprint Nova
     const spPct = Math.round(Math.max(0, Math.min(1, s.sprintCharge)) * 100);

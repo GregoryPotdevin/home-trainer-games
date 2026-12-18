@@ -95,8 +95,8 @@ export function GameLauncher({
           <div>
             <h1>Choisis ton jeu 3D</h1>
             <p>
-              Des classiques d&apos;arcade réinventés pour ton home trainer : 100 % jouables aux jambes
-              (watts, cadence, sprints) avec retour de force FTMS — et mode simulation clavier intégré pour tester sans vélo.
+              Des classiques d&apos;arcade réinventés pour ton home trainer : 100 % pilotés aux watts
+              (un seul critère : % FTP + sprints !) avec retour de force FTMS — et mode simulation intégré pour tester sans vélo.
             </p>
           </div>
 
@@ -148,7 +148,7 @@ export function GameLauncher({
                       <strong>Watts :</strong> {game.controlsSummary.power}
                     </div>
                     <div>
-                      <strong>Cadence :</strong> {game.controlsSummary.cadence}
+                      <strong>Bonus / Sprint :</strong> {game.controlsSummary.cadence}
                     </div>
                     <div>
                       <strong>Résistance FTMS :</strong> {game.controlsSummary.resistance}

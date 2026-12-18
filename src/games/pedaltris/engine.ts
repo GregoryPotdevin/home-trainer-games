@@ -4,9 +4,6 @@ import { clamp, createStage, createToaster, damp, injectStyle } from '../shared/
 import {
   BOARD_COLS,
   BOARD_ROWS,
-  CADENCE_HYSTERESIS,
-  CADENCE_SLOT_A_MAX,
-  CADENCE_SLOT_B_MAX,
   CELL_SIZE,
   CLEAR_ANIMATION_SEC,
   CRYSTAL_PALETTE,
@@ -230,9 +227,9 @@ export function mountPedalTris(container: HTMLElement, bridge: GameBridge): Moun
     <div class="pt-next">Suivante : <span class="pt-next-dot" data-k="ndot"></span><b data-k="ntxt">—</b></div>
   </div>
   <div class="pt-panel pt-bottom">
-    <span class="pt-slot" data-k="sa"><b>A</b> &lt;${CADENCE_SLOT_A_MAX} RPM</span>
-    <span class="pt-slot" data-k="sb"><b>B</b> ${CADENCE_SLOT_A_MAX}–${CADENCE_SLOT_B_MAX}</span>
-    <span class="pt-slot" data-k="sc"><b>C</b> ${CADENCE_SLOT_B_MAX}+ RPM</span>
+    <span class="pt-slot" data-k="sa"><b>A</b> &lt;68% FTP</span>
+    <span class="pt-slot" data-k="sb"><b>B</b> 68–84%</span>
+    <span class="pt-slot" data-k="sc"><b>C</b> 85%+ FTP</span>
     <span class="pt-drop">⚡ Sprint = Poser</span>
   </div>`;
   overlay.appendChild(hud);
@@ -333,11 +330,11 @@ export function mountPedalTris(container: HTMLElement, bridge: GameBridge): Moun
     }
   };
 
-  const pickSlotByCadence = (cad: number): SmartSlotIndex => {
-    if (selectedSlot === 0 && cad <= CADENCE_SLOT_A_MAX + CADENCE_HYSTERESIS) return 0;
-    if (selectedSlot === 2 && cad >= CADENCE_SLOT_B_MAX - CADENCE_HYSTERESIS) return 2;
-    if (cad < CADENCE_SLOT_A_MAX) return 0;
-    if (cad > CADENCE_SLOT_B_MAX) return 2;
+  const pickSlotByPower = (ftpRatio: number): SmartSlotIndex => {
+    if (selectedSlot === 0 && ftpRatio <= 0.70) return 0;
+    if (selectedSlot === 2 && ftpRatio >= 0.83) return 2;
+    if (ftpRatio < 0.68) return 0;
+    if (ftpRatio > 0.85) return 2;
     return 1;
   };
 
@@ -406,7 +403,7 @@ export function mountPedalTris(container: HTMLElement, bridge: GameBridge): Moun
     emaPower = damp(emaPower, t.fastPower, 0.35, dt);
 
     // Selected smart slot from cadence
-    selectedSlot = pickSlotByCadence(t.cadence);
+    selectedSlot = pickSlotByPower(r);
     const chosen = smarts[Math.min(selectedSlot, Math.max(0, smarts.length - 1))];
 
     // Flow multiplier: steady Z2-Z3 charges, brute force decays!

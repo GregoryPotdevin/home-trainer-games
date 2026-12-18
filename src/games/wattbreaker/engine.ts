@@ -23,7 +23,6 @@ import {
   PLAYFIELD_TOP,
   POWERUP_SPECS,
   RELAUNCH_DELAY_SEC,
-  SMASH_CADENCE_THRESHOLD,
   type PowerupKind,
 } from './constants';
 import {
@@ -639,7 +638,7 @@ export function mountWattBreaker(container: HTMLElement, bridge: GameBridge): Mo
 
     const telemetry = bridge.getTelemetry();
     const profile = bridge.getProfile();
-    const smashReady = telemetry.cadence >= SMASH_CADENCE_THRESHOLD || telemetry.isSurging;
+    const smashReady = telemetry.ftpRatio >= 1.05 || telemetry.isSurging;
 
     // Powerup timers
     wideTimer = Math.max(0, wideTimer - dt);

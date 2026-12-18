@@ -9,7 +9,6 @@ import {
   ALT_MAX,
   ALT_MIN,
   BASE_SPEED,
-  CADENCE_BOOST_RPM,
   MAX_COMBO,
   MAX_SPEED,
   RINGS_PER_STAGE,
@@ -246,10 +245,9 @@ export function mountAeroGlide(
     const telemetry = bridge.getTelemetry();
     const theme = STAGE_THEMES[(stage - 1) % STAGE_THEMES.length];
 
-    // 1. Cadence -> forward cruise speed + high-cadence boost
-    const cadence = telemetry.cadence;
-    const cadenceNorm = THREE.MathUtils.clamp((cadence - 50) / 60, 0, 1);
-    const cadenceBoost = cadence >= CADENCE_BOOST_RPM && telemetry.power > 20;
+    // 1. Watts (% FTP) -> forward cruise speed + high-power boost
+    const cadenceNorm = THREE.MathUtils.clamp((telemetry.ftpRatio - 0.35) / 0.8, 0, 1);
+    const cadenceBoost = telemetry.ftpRatio >= 0.90 || telemetry.isSurging;
     const inHeadwind = canyon.isInHeadwind(playerPos);
 
     if (tailwindTimer > 0) {
@@ -400,7 +398,7 @@ export function mountAeroGlide(
       } else {
         hud.showPopup(
           ringEvent.perfect ? 'PERFECT!' : 'RING CLEAR',
-          `+${gained.toLocaleString('en-US')}${cadenceBoost ? ' · 90+ RPM' : ''}`,
+          `+${gained.toLocaleString('en-US')}${cadenceBoost ? ' · 90%+ FTP' : ''}`,
           ringEvent.perfect ? 'perfect' : 'gold',
         );
         // Report high score periodically so progress is never lost

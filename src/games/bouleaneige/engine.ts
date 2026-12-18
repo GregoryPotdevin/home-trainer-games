@@ -309,8 +309,9 @@ export function mountBouleANeige(
       elapsed += dt;
 
       const power = telemetry.fastPower;
-      const cadence = telemetry.cadence;
-      const isPedaling = telemetry.isPedaling || power > 8 || cadence > 10;
+      const isPedaling = telemetry.isPedaling || power > 8;
+      // Visual pace (music box tempo, gears, train, snow) driven purely by watts (% FTP)
+      const cadence = isPedaling ? Math.max(25, Math.min(115, (telemetry.ftpRatio || power / Math.max(100, profile.ftp)) * 95)) : 0;
 
       // Track soft rolling average power for gentle Tourbillon Doré detection
       if (isPedaling) {
@@ -352,10 +353,9 @@ export function mountBouleANeige(
       // Pedaling gently winds the music box & fills Énergie Féerique
       if (isPedaling) {
         const ftpNorm = Math.max(0.32, Math.min(1.45, telemetry.ftpRatio || power / Math.max(100, profile.ftp)));
-        const cadenceFactor = Math.max(0.45, Math.min(1.25, cadence / 75));
         // Calibrated so relaxed pedaling builds a new 3D structure roughly every ~7–9 seconds
         const swirlMultiplier = swirlActive ? 1.85 : 1.0;
-        const fillRate = (0.095 + ftpNorm * 0.055) * (0.65 + cadenceFactor * 0.35) * swirlMultiplier;
+        const fillRate = (0.095 + ftpNorm * 0.072) * swirlMultiplier;
 
         energyProgress += dt * fillRate;
         score += dt * (8 + ftpNorm * 10) * swirlMultiplier;

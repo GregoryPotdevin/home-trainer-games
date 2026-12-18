@@ -1,4 +1,3 @@
-import { LOCK_CADENCE_MIN_RPM, LOCK_CADENCE_OPT_MAX, LOCK_CADENCE_OPT_MIN } from './constants';
 
 export interface ProjectedLockReticle {
   x: number; // screen px
@@ -776,7 +775,7 @@ export function createStarWattHud(container: HTMLElement): StarWattHud {
             <circle class="sw-rpm-progress" cx="50" cy="50" r="44" fill="none" stroke="#ffb703" stroke-width="5" stroke-linecap="round" stroke-dasharray="276.4" stroke-dashoffset="276.4" transform="rotate(-90 50 50)" />
           </svg>
           <span class="sw-rpm-num">0</span>
-          <span class="sw-rpm-unit">RPM</span>
+          <span class="sw-rpm-unit">% FTP</span>
           <span class="sw-lock-pill">SCAN</span>
         </div>
       </div>
@@ -916,24 +915,25 @@ export function createStarWattHud(container: HTMLElement): StarWattHud {
         powerSegs[i].className = on ? (surge ? 'sw-pseg surge' : 'sw-pseg on') : 'sw-pseg';
       }
 
-      // RPM Cadence Lock Dial
-      rpmNum.textContent = String(Math.round(state.cadence));
+      // Power (% FTP) Lock Dial
+      const ftpPct = Math.round(state.ftpRatio * 100);
+      rpmNum.textContent = String(ftpPct);
       rpmHub.classList.toggle('locked', state.cadenceLocked);
       lockPill.textContent = state.cadenceOptimal
         ? 'LOCK MAX'
         : state.cadenceLocked
           ? 'LOCK-ON'
-          : `≥${LOCK_CADENCE_MIN_RPM}`;
+          : '≥55%';
 
-      const rpmNorm = Math.max(0, Math.min(1, state.cadence / 115));
+      const rpmNorm = Math.max(0, Math.min(1, state.ftpRatio / 1.4));
       const dashTotal = 276.4;
       rpmProgress.setAttribute('stroke-dashoffset', (dashTotal * (1 - rpmNorm)).toFixed(1));
       rpmProgress.setAttribute('stroke', state.cadenceLocked ? '#ffb703' : '#38e8ff');
 
       const litArc = Math.round(rpmNorm * RPM_ARC_SEGMENTS);
       for (let i = 0; i < RPM_ARC_SEGMENTS; i++) {
-        const segRpm = ((i + 0.5) / RPM_ARC_SEGMENTS) * 115;
-        const inOptBand = segRpm >= LOCK_CADENCE_OPT_MIN && segRpm <= LOCK_CADENCE_OPT_MAX;
+        const segRatio = ((i + 0.5) / RPM_ARC_SEGMENTS) * 1.4;
+        const inOptBand = segRatio >= 0.80 && segRatio <= 1.20;
         if (i < litArc) {
           rpmArcSegs[i].setAttribute('fill', inOptBand ? '#ffb703' : '#38e8ff');
         } else {

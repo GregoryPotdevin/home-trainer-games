@@ -29,7 +29,6 @@ import {
 } from './track';
 
 const TOTAL_LAPS = 3;
-const BOOST_CADENCE_THRESHOLD = 90;
 const BOOST_DURATION_SEC = 2.65;
 const FINISH_AUTONEXT_SEC = 8.0;
 
@@ -74,11 +73,11 @@ export const hypertubeGame: GameModule = {
     description:
       'Fonce à plus de 800 km/h dans un tube de verre suspendu au-dessus d’une mégapole cyberpunk. Dose tes watts avant les virages serrés : bourriner projette ton vaisseau dans la glissière avec étincelles, perte de bouclier et freinage brutal, tandis que lever le pied découpe l’apex propre (+300 pts & boost) !',
     previewImage: './previews/hypertube.jpg',
-    workoutType: 'Intervalles techniques & Cadence (≥ 90 RPM)',
+    workoutType: 'Intervalles techniques (100 % watts)',
     accentColor: '#38bdf8',
     controlsSummary: {
       power: 'Plein gaz en ligne droite (800–950+ km/h) · lève le pied avant les virages serrés (≤ 580 km/h) pour éviter le mur & décrocher un Clean Apex (+300 pts, +12 % boost, +10 % shield)',
-      cadence: 'Zone ≥ 90 RPM (ou sprint) : déclenche l’Hyper Boost (+220 km/h) sur chaque portique orange en sortie de virage',
+      cadence: 'Relance ≥ 98 % FTP (ou sprint) sur chaque portique orange : Hyper Boost (+220 km/h)',
       resistance: 'Montées & force centrifuge en virages relevés envoyées au Direto XR-T (-2 % à +9 %) + surcharge bouclier si la coque tombe à 0 %',
     },
   },
@@ -300,7 +299,7 @@ export const hypertubeGame: GameModule = {
       bridge.audio.playCountdown(true);
       hud.showBanner(
         grandPrixNumber > 1 ? `GRAND PRIX #${grandPrixNumber}` : 'HYPERTUBE GP',
-        'LÈVE LE PIED EN VIRAGE SERRÉ · SPIN ≥ 90 RPM POUR HYPER BOOST !',
+        'LÈVE LE PIED EN VIRAGE SERRÉ · POUSSE ≥ 98 % FTP POUR HYPER BOOST !',
         'lap',
         2600
       );
@@ -357,7 +356,7 @@ export const hypertubeGame: GameModule = {
 
       simTimeSec += dt;
       const telemetry = bridge.getTelemetry();
-      const inBoostCadence = telemetry.cadence >= BOOST_CADENCE_THRESHOLD || telemetry.isSurging;
+      const inBoostCadence = telemetry.ftpRatio >= 0.98 || telemetry.isSurging;
 
       // Update environment & track animations
       track.update(simTimeSec);
@@ -591,7 +590,7 @@ export const hypertubeGame: GameModule = {
 
           if (!finishSummary && shieldOverloadTimer <= 0) {
             if (inBoostCadence) {
-              triggerHyperBoost('HYPER BOOST!', '+220 KM/H · BOOST CADENCE LOCK');
+              triggerHyperBoost('HYPER BOOST!', '+220 KM/H · PUISSANCE MAX');
             } else {
               // Small consolation surge + friendly cadence tip
               playerSpeedKmh = Math.min(playerSpeedKmh + 58, 920);
@@ -599,7 +598,7 @@ export const hypertubeGame: GameModule = {
               score += 60;
               if (simTimeSec - lastHintTime > 10) {
                 lastHintTime = simTimeSec;
-                hud.showBanner('MINI BOOST', 'SPIN ≥ 90 RPM ON ORANGE PADS FOR HYPER BOOST!', 'hint', 2100);
+                hud.showBanner('MINI BOOST', 'POUSSE ≥ 98 % FTP SUR LE PORTIQUE ORANGE !', 'hint', 2100);
               }
             }
           }

@@ -344,7 +344,7 @@ export function mountEtoileNoel(
     const watts = Math.max(0, telemetry.fastPower || telemetry.power || 0);
     const displayWatts = Math.max(0, telemetry.power || telemetry.fastPower || 0);
     const rpm = Math.max(0, telemetry.cadence || 0);
-    const isPedaling = telemetry.isPedaling || watts >= 18 || rpm >= 20;
+    const isPedaling = telemetry.isPedaling || watts >= 18;
 
     // Track gentle cruising baseline (never demanding, comfortable at 70-130 W)
     if (isPedaling && watts >= 40) {
@@ -363,8 +363,7 @@ export function mountEtoileNoel(
     let targetSpeed = 1.9;
     if (isPedaling) {
       const normalizedEffort = clamp(watts / 120, 0.25, 1.85);
-      const cadenceBonus = clamp((rpm - 50) / 45, 0, 1) * 2.4;
-      targetSpeed = 8.8 + normalizedEffort * 6.4 + cadenceBonus;
+      targetSpeed = 8.8 + normalizedEffort * 7.8;
     }
     if (blessingTimer > 0) {
       targetSpeed += 2.6;
@@ -386,8 +385,7 @@ export function mountEtoileNoel(
     }
 
     if (isPedaling && blessingTimer <= 0) {
-      const smoothCadenceFactor = rpm >= 62 ? 1.25 : 1.0;
-      const steadyFill = (3.8 + clamp(watts / 110, 0.35, 1.35) * 2.4) * smoothCadenceFactor;
+      const steadyFill = 4.6 + clamp(watts / 110, 0.35, 1.35) * 3.0;
       magicGlow = Math.min(100, magicGlow + steadyFill * dt);
     }
 
@@ -441,8 +439,7 @@ export function mountEtoileNoel(
 
     // Soft Optional Interaction: Golden Starburst Blessing!
     const gentlePushThreshold = Math.max(baselineWatts * 1.15, baselineWatts + 14);
-    const isGentlePush =
-      isPedaling && (watts >= gentlePushThreshold || rpm >= 76);
+    const isGentlePush = isPedaling && watts >= gentlePushThreshold;
     const blessingReady =
       blessingCooldown <= 0 &&
       blessingTimer <= 0 &&

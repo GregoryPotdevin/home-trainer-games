@@ -531,7 +531,7 @@ export function createAeroGlideHud(container: HTMLElement): AeroGlideHud {
     </div>
 
     <div class="ag-bottom-left">
-      <div class="ag-cadence-boost">✦ CADENCE BOOST · +20%</div>
+      <div class="ag-cadence-boost">✦ WATT BOOST · +20%</div>
       <div class="ag-telemetry-card ag-glass">
         <div class="ag-metric">
           <div class="ag-metric-val">
