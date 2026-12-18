@@ -106,7 +106,7 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
     near: 0.5,
     far: 900,
     exposure: 1.0,
-    bloom: { strength: 0.36, radius: 0.42, threshold: 0.88 },
+    bloom: { strength: 0.28, radius: 0.36, threshold: 0.92 },
   });
   const { scene, camera, overlay } = stage;
   const tex = createSkyCourierTextures();
@@ -251,10 +251,10 @@ export function mountSkyCourier(container: HTMLElement, bridge: GameBridge): Mou
   // ---------- Ring gates & delivery targets ----------
   const gates: RingGate[] = [];
   const deliveryIslands: THREE.Group[] = [];
-  const ringNormalMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringCyan, emissive: PALETTE.ringCyan, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.4 });
-  const ringDeliveryMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringGold, emissive: PALETTE.ringGold, emissiveIntensity: 1.4, roughness: 0.2, metalness: 0.5 });
-  const ringExpressMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringExpress, emissive: PALETTE.ringExpress, emissiveIntensity: 1.5, roughness: 0.2, metalness: 0.5 });
-  const ringScenicMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringScenic, emissive: PALETTE.ringScenic, emissiveIntensity: 1.25, roughness: 0.2, metalness: 0.4 });
+  const ringNormalMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringCyan, emissive: PALETTE.ringCyan, emissiveIntensity: 0.92, roughness: 0.2, metalness: 0.4 });
+  const ringDeliveryMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringGold, emissive: PALETTE.ringGold, emissiveIntensity: 1.0, roughness: 0.2, metalness: 0.5 });
+  const ringExpressMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringExpress, emissive: PALETTE.ringExpress, emissiveIntensity: 1.05, roughness: 0.2, metalness: 0.5 });
+  const ringScenicMat = new THREE.MeshStandardMaterial({ color: PALETTE.ringScenic, emissive: PALETTE.ringScenic, emissiveIntensity: 0.92, roughness: 0.2, metalness: 0.4 });
 
   let nextGateZ = -90;
   let gateIndex = 0;

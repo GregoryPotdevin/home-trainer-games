@@ -396,8 +396,8 @@ export function mountPedalTris(container: HTMLElement, bridge: GameBridge): Moun
   spawnNext();
   toast('💎 Pédale en Z2–Z3 pour charger le Flux !', '', 2200);
 
-  camera.position.set(0, boardH * 0.48, 29);
-  camera.lookAt(0, boardH * 0.47, 0);
+  camera.position.set(0, boardH * 0.44, 36);
+  camera.lookAt(0, boardH * 0.34, 0);
 
   stage.start((dt, time) => {
     const t = bridge.getTelemetry();
@@ -527,7 +527,7 @@ export function mountPedalTris(container: HTMLElement, bridge: GameBridge): Moun
 
     // Subtle camera drift + horizon pulse
     camera.position.x = Math.sin(time * 0.22) * 1.4;
-    camera.lookAt(0, boardH * 0.47, 0);
+    camera.lookAt(0, boardH * 0.34, 0);
     gridHelper.position.z = (time * 4) % 2.5;
 
     // HUD

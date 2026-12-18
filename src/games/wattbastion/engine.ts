@@ -40,10 +40,10 @@ const CSS = `
 .wb-ring{width:96px;height:96px;margin:4px auto;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900}
 .wb-heat{height:7px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:6px}
 .wb-heat>div{height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff5a3a)}
-.wb-bottom{left:50%;bottom:104px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap}
+.wb-bottom{left:50%;bottom:104px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap;padding-bottom:20px}
 .wb-slot{width:54px;height:54px;border-radius:10px;border:2px solid #6d4f25;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:22px;position:relative}
 .wb-slot.on{border-color:#7fe8ff;box-shadow:0 0 14px rgba(120,230,255,.6);background:rgba(40,90,120,.45)}
-.wb-slot small{position:absolute;bottom:-16px;font-size:10px;left:50%;transform:translateX(-50%)}
+.wb-slot small{position:absolute;bottom:-15px;font-size:10px;left:50%;transform:translateX(-50%);white-space:nowrap}
 .wb-next{font-size:12px;min-width:170px}
 .wb-next b{display:block;font-size:14px}
 .wb-cbar{height:6px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:4px}
