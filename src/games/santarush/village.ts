@@ -357,7 +357,7 @@ export function createVillageSystem(textures: SantaRushTextures): VillageSystem 
   const segments: THREE.Group[] = [];
   for (let s = 0; s < ROAD_SEGMENT_COUNT; s++) {
     const seg = new THREE.Group();
-    const zBase = 24 - s * ROAD_SEGMENT_LENGTH;
+    const zBase = 36 - s * ROAD_SEGMENT_LENGTH;
     seg.position.z = zBase;
 
     // 2 Chalets per side per 26m segment
@@ -594,8 +594,8 @@ export function createVillageSystem(textures: SantaRushTextures): VillageSystem 
       const scrollDist = speedMps * dt;
       textures.snowRoad.offset.y = (textures.snowRoad.offset.y + scrollDist * 0.088) % 1;
 
-      // Recycle street segments infinitely
-      const wrapBehindZ = 34;
+      // Recycle street segments far behind the rear chase camera so houses never pop on screen
+      const wrapBehindZ = 46;
       const totalSpan = ROAD_SEGMENT_LENGTH * ROAD_SEGMENT_COUNT;
       for (const seg of segments) {
         seg.position.z += scrollDist;
@@ -621,7 +621,7 @@ export function createVillageSystem(textures: SantaRushTextures): VillageSystem 
         if (safeArchGroup.visible) {
           safeArchZ += Math.max(10, speedMps) * dt;
           safeArchGroup.position.z = safeArchZ;
-          if (safeArchZ > 26) {
+          if (safeArchZ > 42) {
             safeArchGroup.visible = false;
             safeArchZ = -140;
           }
@@ -694,7 +694,7 @@ export function createVillageSystem(textures: SantaRushTextures): VillageSystem 
       elvesVisibility = 0;
       elvesGroup.visible = false;
       for (let s = 0; s < segments.length; s++) {
-        segments[s].position.z = 24 - s * ROAD_SEGMENT_LENGTH;
+        segments[s].position.z = 36 - s * ROAD_SEGMENT_LENGTH;
       }
     },
 

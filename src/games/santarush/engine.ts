@@ -85,7 +85,7 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
 
   // Twilight festive sky + fog
   scene.background = new THREE.Color(0x1d2a52);
-  scene.fog = new THREE.Fog(0x31406e, 26, 120);
+  scene.fog = new THREE.Fog(0x31406e, 38, 150);
   scene.add(new THREE.HemisphereLight(0x9fb8ff, 0x3a3048, 1.0));
   const moon = new THREE.DirectionalLight(0xd2e0ff, 1.0);
   moon.position.set(-20, 30, -30);
@@ -119,8 +119,9 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
   stage.track(kids);
   stage.track(gifts);
 
-  camera.position.set(-3.3, 2.5, -5.8);
-  const camTarget = new THREE.Vector3(0.6, 1.0, 4.5);
+  // Rear 3/4 elevated chase camera: Santa pedals FORWARD/UP the screen into the snowy village!
+  camera.position.set(-4.6, 5.0, 12.6);
+  const camTarget = new THREE.Vector3(0.3, 1.1, -5.5);
   camera.lookAt(camTarget);
 
   // ---------------- HUD ----------------
@@ -350,9 +351,12 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
 
     const danger = phase === 'rush' ? clamp(1 - (gap - DANGER_GAP_METERS) / 8, 0, 1) : 0;
 
+    // Map real gap (meters) into a compact visual gap so both Santa and the horde stay framed nicely!
+    const visualGap = phase === 'safe' ? 6.2 : clamp(2.1 + (gap / MAX_GAP_METERS) * 6.8, 2.1, 8.9);
+
     village.update(dt, speed, phase, phase === 'rush' ? RUSH_DURATION_SEC - phaseTime : SAFE_DURATION_SEC - phaseTime);
     santa.update(dt, speed, t.isPedaling ? 55 + speed * 4 : 0, ratio, sack / SACK_CAPACITY + 0.3, danger, t.isSurging || isSurge);
-    kids.update(dt, gap, hordeSpeed, phase === 'safe', isSurge, danger, village.getSafeArchZ());
+    kids.update(dt, visualGap, hordeSpeed, phase === 'safe', isSurge, danger, village.getSafeArchZ());
     gifts.update(
       dt,
       (id, out) => kids.getKidWorldPos(id, out),
@@ -380,12 +384,17 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
       joy = Math.max(0, joy - dt * 0.6);
     }
 
-    // Camera: gentle bob, pulls back when danger is high
-    const camZ = -5.8 - danger * 0.8;
-    camera.position.x = damp(camera.position.x, -3.3 + Math.sin(time * 0.4) * 0.25, 2, dt);
-    camera.position.y = damp(camera.position.y, 2.5 + danger * 0.3, 2, dt);
-    camera.position.z = damp(camera.position.z, camZ, 2, dt);
-    camTarget.z = damp(camTarget.z, phase === 'safe' ? 3.5 : 3 + gap * 0.25, 2, dt);
+    // Elevated rear 3/4 chase camera looking UP/FORWARD down the snowy street (-Z)
+    const isPortrait = (camera.aspect || 1) < 1.0;
+    const camX = (isPortrait ? -1.8 : -4.6) + Math.sin(time * 0.4) * 0.25;
+    const camY = (isPortrait ? 6.4 : 5.0) + danger * 0.35;
+    const camZ = (isPortrait ? 15.2 : 12.6) + danger * 0.6;
+    camera.position.x = damp(camera.position.x, camX, 2.5, dt);
+    camera.position.y = damp(camera.position.y, camY, 2.5, dt);
+    camera.position.z = damp(camera.position.z, camZ, 2.5, dt);
+    camTarget.x = damp(camTarget.x, 0.2, 2.5, dt);
+    camTarget.y = damp(camTarget.y, 1.1, 2.5, dt);
+    camTarget.z = damp(camTarget.z, phase === 'safe' ? -2.0 : -5.5 + (danger * 2.0), 2.5, dt);
     camera.lookAt(camTarget);
 
     // HUD (throttled)
