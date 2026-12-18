@@ -23,41 +23,60 @@ import {
 } from './types';
 
 const CSS = `
-.wb-panel{position:absolute;background:linear-gradient(170deg,rgba(58,40,22,.86),rgba(34,24,14,.8));border:2px solid #b8873f;
- border-radius:12px;color:#fbecd0;box-shadow:0 6px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,220,160,.25);padding:8px 14px}
-.wb-top{left:50%;top:64px;transform:translateX(-50%);display:flex;gap:18px;align-items:center;white-space:nowrap}
-.wb-wave{font-weight:900;letter-spacing:.06em}
-.wb-pw{display:flex;align-items:center;gap:8px;font-weight:800}
-.wb-pbar{position:relative;width:170px;height:10px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid #6d4f25}
+.wb-pill{position:absolute;background:rgba(28,20,12,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+ border:1px solid rgba(214,164,82,.55);border-radius:999px;color:#fbecd0;box-shadow:0 4px 16px rgba(0,0,0,.38);pointer-events:none}
+.wb-top{left:50%;top:56px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 12px;
+ font-size:12px;font-weight:800;white-space:nowrap;max-width:calc(100vw - 16px);overflow:hidden}
+.wb-top b{font-size:13px;color:#fff7e4}
+.wb-sep{width:1px;height:14px;background:rgba(255,220,150,.28)}
+.wb-pw{display:flex;align-items:center;gap:6px}
+.wb-pbar{position:relative;width:64px;height:7px;border-radius:5px;background:rgba(0,0,0,.5);overflow:hidden}
 .wb-pbar>div{position:absolute;inset:0;width:0;background:linear-gradient(90deg,#3fb5ff,#6ff0ff)}
-.wb-opt{position:absolute;top:0;bottom:0;background:rgba(120,255,150,.28);border-left:1px solid #7dff9a;border-right:1px solid #7dff9a}
-.wb-state{font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.35)}
+.wb-opt{position:absolute;top:0;bottom:0;background:rgba(120,255,150,.32);border-left:1px solid #7dff9a;border-right:1px solid #7dff9a}
+.wb-state{font-size:10px;letter-spacing:.05em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:rgba(0,0,0,.4)}
 .wb-state.optimal{color:#7dff9a}.wb-state.tempo{color:#ffe066}.wb-state.overcharge{color:#ff8a4a}.wb-state.cooling{color:#7cc8ff}.wb-state.low,.wb-state.brownout{color:#c9b89a}
-.wb-left{left:16px;top:118px;min-width:170px;font-size:13px}
-.wb-left div{display:flex;justify-content:space-between;gap:10px;margin:3px 0}
-.wb-left b{font-size:16px}
-.wb-gauge{right:16px;top:118px;width:150px;text-align:center;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
-.wb-ring{width:96px;height:96px;margin:4px auto;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:900}
-.wb-heat{height:7px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:6px}
-.wb-heat>div{height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff5a3a)}
-.wb-bottom{left:50%;bottom:104px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;white-space:nowrap;padding-bottom:20px}
-.wb-slot{width:54px;height:54px;border-radius:10px;border:2px solid #6d4f25;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:22px;position:relative}
-.wb-slot.on{border-color:#7fe8ff;box-shadow:0 0 14px rgba(120,230,255,.6);background:rgba(40,90,120,.45)}
-.wb-slot small{position:absolute;bottom:-15px;font-size:10px;left:50%;transform:translateX(-50%);white-space:nowrap}
-.wb-next{font-size:12px;min-width:170px}
-.wb-next b{display:block;font-size:14px}
-.wb-cbar{height:6px;border-radius:4px;background:rgba(0,0,0,.4);overflow:hidden;margin-top:4px}
+.wb-bottom{left:50%;bottom:80px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 10px;
+ max-width:calc(100vw - 16px);white-space:nowrap}
+.wb-slots{display:flex;align-items:center;gap:4px}
+.wb-slot{width:28px;height:28px;border-radius:8px;border:1px solid rgba(184,135,63,.5);background:rgba(0,0,0,.35);
+ display:grid;place-items:center;font-size:14px;opacity:.55;transition:all .15s}
+.wb-slot.on{opacity:1;border-color:#7fe8ff;box-shadow:0 0 10px rgba(120,230,255,.65);background:rgba(36,92,124,.55)}
+.wb-next{display:flex;flex-direction:column;gap:2px;min-width:78px;font-size:10px;font-weight:700}
+.wb-cbar{height:5px;border-radius:4px;background:rgba(0,0,0,.45);overflow:hidden}
 .wb-cbar>div{height:100%;width:0;background:#ffd166}
-.wb-hp{display:flex;align-items:center;gap:6px}
-.wb-hpbar{width:110px;height:10px;border-radius:6px;background:rgba(0,0,0,.45);overflow:hidden}
-.wb-hpbar>div{height:100%;background:linear-gradient(90deg,#ff4d4d,#ff8a5a)}
-.wb-toast{font-size:26px;font-weight:900;padding:10px 22px;border-radius:12px;background:rgba(40,26,12,.82);border:2px solid #b8873f;color:#ffe2a0;
- animation:wbPop 2s ease-out forwards;white-space:nowrap;text-shadow:0 2px 8px #000}
+.wb-sprint{display:flex;flex-direction:column;gap:2px;min-width:108px;font-size:10px;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+.wb-sprint-lbl{display:flex;justify-content:space-between;align-items:center;color:#9fe8ff}
+.wb-sbar{height:7px;border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(127,232,255,.3)}
+.wb-sbar>div{height:100%;width:0;background:linear-gradient(90deg,#2fa8ff,#7fe8ff);transition:width .12s}
+.wb-sprint.ready .wb-sprint-lbl{color:#ffe47a;text-shadow:0 0 8px rgba(255,214,102,.85)}
+.wb-sprint.ready .wb-sbar{border-color:#ffe066;box-shadow:0 0 12px rgba(100,230,255,.85);animation:wbGlow .55s infinite alternate}
+.wb-sprint.overclock .wb-sprint-lbl{color:#7dff9a}
+.wb-sprint.overclock .wb-sbar>div{background:linear-gradient(90deg,#4dff9a,#7fe8ff)}
+.wb-heat{height:3px;border-radius:3px;background:rgba(0,0,0,.35);overflow:hidden;opacity:0;transition:opacity .2s}
+.wb-heat.on{opacity:1}
+.wb-heat>div{height:100%;width:0;background:linear-gradient(90deg,#ffd166,#ff4d3a)}
+@keyframes wbGlow{from{transform:scale(1)}to{transform:scale(1.04)}}
+.wb-toast{font-size:20px;font-weight:900;padding:7px 16px;border-radius:999px;background:rgba(28,20,12,.82);border:1px solid #d6a452;color:#ffe2a0;
+ animation:wbPop 1.8s ease-out forwards;white-space:nowrap;text-shadow:0 2px 8px #000}
 .wb-toast.boss{color:#ff7a5a}.wb-toast.cool{color:#8fd4ff}.wb-toast.good{color:#8dffb5}
 @keyframes wbPop{0%{transform:scale(.6);opacity:0}12%{transform:scale(1.06);opacity:1}80%{opacity:1}100%{opacity:0}}
-.wb-end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:22px 32px;pointer-events:auto}
+.wb-end{left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;padding:22px 30px;pointer-events:auto;border-radius:16px}
 .wb-end h2{margin:0 0 8px;color:#ffd166}.wb-end button{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:#b8873f;color:#fff;font-weight:800;cursor:pointer}
-@media (max-width:760px){.wb-gauge{display:none}.wb-pbar{width:90px}}
+@media (max-width:760px){
+ .wb-top{top:52px;gap:6px;padding:4px 9px;font-size:11px}
+ .wb-top b{font-size:12px}
+ .wb-pbar{width:40px}
+ .wb-state,.wb-score-wrap{display:none}
+ .wb-bottom{bottom:118px;gap:7px;padding:4px 8px}
+ .wb-next{min-width:58px}
+ .wb-sprint{min-width:92px}
+ .wb-toast{font-size:16px;padding:6px 12px}
+}
+@media (max-height:480px){
+ .wb-top{top:48px;padding:3px 10px;font-size:11px}
+ .wb-bottom{bottom:64px;padding:3px 8px}
+ .wb-slot{width:24px;height:24px;font-size:13px}
+}
 `;
 
 interface Enemy {
@@ -559,35 +578,48 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     return null;
   };
 
-  // ---------- HUD ----------
+  // ---------- HUD (2 slim pills — zero side panels!) ----------
   const hud = document.createElement('div');
   hud.innerHTML = `
-  <div class="wb-panel wb-top"><span class="wb-wave">💀 Vague <span data-k="wave">0</span>/${TOTAL_CAMPAIGN_WAVES}</span>
-    <span class="wb-pw"><span data-k="w">0</span> W ⚡<span class="wb-pbar"><span class="wb-opt" data-k="opt"></span><div data-k="pbar"></div></span></span>
-    <span>⚙ <b data-k="rpm">0</b> RPM</span><span class="wb-state" data-k="state">—</span></div>
-  <div class="wb-panel wb-left">
-    <div><span>🪙 Énergie</span><b data-k="coins">0</b></div>
-    <div><span>⚡ Rendement</span><b data-k="eff">0%</b></div>
-    <div><span>🗼 Tours</span><b data-k="towers">0</b></div>
-    <div><span>⭐ Score</span><b data-k="score">0</b></div>
+  <div class="wb-pill wb-top">
+    <span>V<b data-k="wave">1</b>/${TOTAL_CAMPAIGN_WAVES}</span>
+    <span class="wb-sep"></span>
+    <span class="wb-pw"><b data-k="w">0</b>W<span class="wb-pbar"><span class="wb-opt" data-k="opt"></span><div data-k="pbar"></div></span></span>
+    <span><b data-k="rpm">0</b> rpm</span>
+    <span class="wb-state" data-k="state">—</span>
+    <span class="wb-sep"></span>
+    <span>❤️ <b data-k="hp">${FORTRESS_MAX_HP}</b></span>
+    <span>🪙 <b data-k="coins">0</b></span>
+    <span class="wb-score-wrap">⭐ <b data-k="score">0</b></span>
   </div>
-  <div class="wb-panel wb-gauge">Frappe Arcanique<div class="wb-ring" data-k="ring">0%</div>
-    Chauffe bobine<div class="wb-heat"><div data-k="heat"></div></div></div>
-  <div class="wb-panel wb-bottom">
-    <div class="wb-slot" data-k="s-mortar">❄️<small>&lt;76</small></div>
-    <div class="wb-slot" data-k="s-cannon">💣<small>76–87</small></div>
-    <div class="wb-slot" data-k="s-tesla">⚡<small>88+</small></div>
-    <div class="wb-next"><b data-k="next">—</b><span data-k="nexts"></span><div class="wb-cbar"><div data-k="cbar"></div></div></div>
-    <div class="wb-hp">❤️<div class="wb-hpbar"><div data-k="hp"></div></div></div>
+  <div class="wb-pill wb-bottom">
+    <div class="wb-slots">
+      <div class="wb-slot" data-k="s-mortar" title="Mortier Cryo (<76 RPM)">❄️</div>
+      <div class="wb-slot" data-k="s-cannon" title="Canon Laiton (76–87 RPM)">💣</div>
+      <div class="wb-slot" data-k="s-tesla" title="Tour Tesla (88+ RPM)">⚡</div>
+    </div>
+    <div class="wb-next"><span data-k="nexts">0/0</span><div class="wb-cbar"><div data-k="cbar"></div></div></div>
+    <span class="wb-sep"></span>
+    <div class="wb-sprint" data-k="sprint">
+      <div class="wb-sprint-lbl"><span data-k="slbl">⚡ Frappe</span><span data-k="spct">0%</span></div>
+      <div class="wb-sbar"><div data-k="sbar"></div></div>
+      <div class="wb-heat" data-k="heatw"><div data-k="heat"></div></div>
+    </div>
   </div>`;
   overlay.appendChild(hud);
   const q = (k: string) => hud.querySelector(`[data-k="${k}"]`) as HTMLElement;
   const ui = {
-    wave: q('wave'), w: q('w'), opt: q('opt'), pbar: q('pbar'), rpm: q('rpm'), state: q('state'), coins: q('coins'), eff: q('eff'),
-    towers: q('towers'), score: q('score'), ring: q('ring'), heat: q('heat'), next: q('next'), nexts: q('nexts'), cbar: q('cbar'), hp: q('hp'),
-    sm: q('s-mortar'), sc: q('s-cannon'), st: q('s-tesla'),
+    wave: q('wave'), w: q('w'), opt: q('opt'), pbar: q('pbar'), rpm: q('rpm'), state: q('state'),
+    hp: q('hp'), coins: q('coins'), score: q('score'), nexts: q('nexts'), cbar: q('cbar'),
+    sprint: q('sprint'), slbl: q('slbl'), spct: q('spct'), sbar: q('sbar'),
+    heatw: q('heatw'), heat: q('heat'), sm: q('s-mortar'), sc: q('s-cannon'), st: q('s-tesla'),
   };
   const toast = createToaster(overlay, 'wb-toast');
+
+  let overclockTimer = 0;
+  let sprintGrace = 0;
+  let readyNotified = false;
+  overMeter = 55;
 
   const reset = () => {
     for (const e of enemies) disposeObj(e.mesh);
@@ -596,9 +628,10 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     for (const f of fx) disposeObj(f.obj);
     enemies = []; towers = []; shots = []; fx = [];
     wave = 0; waveTime = 0; prep = WAVE_PREP_SEC; spawnQueue = []; fortressHp = FORTRESS_MAX_HP; coins = STARTING_COINS;
-    score = 0; kills = 0; overMeter = 0; heat = 0; cooling = 0; choiceT = 0; over = false;
+    score = 0; kills = 0; overMeter = 55; heat = 0; cooling = 0; choiceT = 0; over = false;
+    overclockTimer = 0; sprintGrace = 0; readyNotified = false;
     endEl?.remove(); endEl = null;
-    toast('🏰 Pédale pour alimenter le bastion !', '', 2400);
+    toast('🏰 Pédale + sprinte pour foudroyer !', '', 2400);
   };
 
   const endGame = (victory: boolean) => {
@@ -606,15 +639,15 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     bridge.reportScore(score, { vagues: wave, ennemis: kills });
     bridge.setGrade(0, 0);
     endEl = document.createElement('div');
-    endEl.className = 'wb-panel wb-end';
+    endEl.className = 'wb-pill wb-end';
     endEl.innerHTML = `<h2>${victory ? '🏆 Bastion sauvé !' : '💥 Le bastion est tombé'}</h2>
-      <p>Vagues : <b>${victory ? wave : wave - 1}</b> · Ennemis détruits : <b>${kills}</b></p><p>Score : <b>${score}</b></p>
+      <p>Vagues : <b>${victory ? wave : wave - 1}</b> · Ennemis : <b>${kills}</b></p><p>Score : <b>${score}</b></p>
       <button type="button">Nouvelle défense</button>`;
     endEl.querySelector('button')?.addEventListener('click', reset);
     overlay.appendChild(endEl);
   };
 
-  toast('🏰 Pédale pour alimenter le bastion !', '', 2400);
+  toast('🏰 Pédale + sprinte pour foudroyer !', '', 2400);
 
   camera.position.set(0, 22, 27);
   camera.lookAt(0, 0, -1);
@@ -627,39 +660,62 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     const r = t.ftpRatio;
 
     // ---- Power economy ----
+    overclockTimer = Math.max(0, overclockTimer - dt);
+    sprintGrace = Math.max(0, sprintGrace - dt);
     if (cooling > 0) {
       cooling -= dt;
       zoneState = 'cooling';
       efficiency = 0.25;
-      heat = Math.max(0, heat - dt * 18);
+      heat = Math.max(0, heat - dt * 22);
     } else {
       efficiency = t.fastPower < BROWNOUT_WATTS ? 0.1 : effFor(r);
-      zoneState = t.fastPower < BROWNOUT_WATTS ? 'brownout' : r < 0.65 ? 'low' : r <= 1.05 ? 'optimal' : r <= 1.2 ? 'tempo' : 'overcharge';
-      if (r > 1.2) heat += dt * (r - 1.2) * 70 + dt * 6;
-      else heat = Math.max(0, heat - dt * 7);
+      zoneState = t.fastPower < BROWNOUT_WATTS ? 'brownout' : r < 0.65 ? 'low' : r <= 1.05 ? 'optimal' : r <= 1.25 ? 'tempo' : 'overcharge';
+      // Short sprints get a grace window; only *sustained* camping above 128% FTP overheats
+      if (r > 1.28 && sprintGrace <= 0) heat += dt * (r - 1.28) * 42 + dt * 4;
+      else heat = Math.max(0, heat - dt * 11);
       if (heat >= 100 && !over) {
-        cooling = 6;
+        cooling = 4.5;
         heat = 100;
-        toast('🥵 Bobine en surchauffe ! Refroidissement…', 'cool');
+        toast('🥵 Surchauffe ! Relâche 4 s', 'cool');
         bridge.audio.playImpact();
       }
     }
     if (!over) coins += efficiency * 4.2 * dt;
 
-    // Surge charges the Arcane Strike meter (needs to be earned, then released by a sprint)
-    if (!over && r >= 0.7 && cooling <= 0) overMeter = Math.min(100, overMeter + dt * (r >= 0.9 ? 3.2 : 1.6));
+    // Arcane Strike charges ~3× faster (and 1.5× faster when enemies pass halfway)
+    const enemyDanger = enemies.some((e) => e.seg >= 4);
+    if (!over && r >= 0.65 && cooling <= 0) {
+      const baseRate = r >= 0.9 ? 9.0 : 5.5;
+      overMeter = Math.min(100, overMeter + dt * baseRate * (enemyDanger ? 1.5 : 1.0));
+      if (overMeter >= 100 && !readyNotified) {
+        readyNotified = true;
+        toast('⚡ Frappe prête — SPRINT !', 'good', 1800);
+      }
+    }
     const surgeEdge = t.isSurging && !prevSurge;
     prevSurge = t.isSurging;
-    if (!over && surgeEdge && overMeter >= 100) {
-      overMeter = 0;
-      toast('⚡ FRAPPE ARCANIQUE !', 'good');
-      bridge.audio.playBoost();
-      for (const e of enemies) {
-        if (!e.alive) continue;
-        addArc(new THREE.Vector3(0, 6.5, -8.6), e.mesh.position.clone().setY(e.mesh.position.y + 0.8));
-        damage(e, 160 + wave * 12, true);
+    if (!over && surgeEdge) {
+      sprintGrace = 3.2; // Never punish a punchy sprint with coil heat
+      if (overMeter >= 100) {
+        overMeter = 0;
+        readyNotified = false;
+        overclockTimer = 4.0;
+        toast('⚡ FRAPPE ARCANIQUE ! +Overclock', 'good', 2000);
+        bridge.audio.playBoost();
+        for (const e of enemies) {
+          if (!e.alive) continue;
+          addArc(new THREE.Vector3(0, 6.5, -8.6), e.mesh.position.clone().setY(e.mesh.position.y + 0.8));
+          damage(e, 180 + wave * 15, true);
+        }
+        addRing(new THREE.Vector3(0, 0, -2), 0x7fe8ff, 20);
+      } else {
+        // Mini-burst even before 100%: encourages frequent interval sprints!
+        overMeter = Math.min(100, overMeter + 20);
+        overclockTimer = Math.max(overclockTimer, 2.5);
+        addRing(new THREE.Vector3(0, 2.7, -8.6), 0x7fe8ff, 7);
+        bridge.audio.playPowerup();
+        toast('⚡ Surplus éclair ! +20% Frappe', '', 1300);
       }
-      addRing(new THREE.Vector3(0, 0, -2), 0x7fe8ff, 18);
     }
 
     // ---- Auto build ----
@@ -758,7 +814,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     enemies = enemies.filter((e) => e.alive);
 
     // ---- Towers fire ----
-    const fireMult = efficiency;
+    const fireMult = efficiency * (overclockTimer > 0 ? 1.55 : 1.0);
     for (const tw of towers) {
       const spec = TOWER_SPECS[tw.type];
       tw.cd -= dt * fireMult;
@@ -875,46 +931,56 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
       c.position.x += dt * 1.2;
       if (c.position.x > 70) c.position.x = -70;
     }
-    camera.position.x = Math.sin(time * 0.08) * 2.5;
-    camera.lookAt(0, 0, -1);
+    // Responsive camera: fits the entire floating island in BOTH portrait & landscape
+    const aspect = camera.aspect || 1;
+    const isPortrait = aspect < 1.0;
+    const camDist = isPortrait ? 27 / Math.max(0.42, aspect * 0.96) : 25.5;
+    const camHeight = isPortrait ? 24 + (1 - aspect) * 14 : 21.5;
+    camera.position.x = Math.sin(time * 0.08) * (isPortrait ? 1.2 : 2.5);
+    camera.position.y = damp(camera.position.y, camHeight, 4, dt);
+    camera.position.z = damp(camera.position.z, camDist, 4, dt);
+    camera.lookAt(0, isPortrait ? 1.0 : -0.6, -1);
 
-    // ---- HUD ----
+    // ---- HUD (2 slim pills) ----
     hudT -= dt;
     if (hudT <= 0) {
-      hudT = 0.12;
+      hudT = 0.1;
       ui.wave.textContent = String(Math.max(1, wave));
       ui.w.textContent = String(Math.round(t.fastPower));
       ui.rpm.textContent = String(Math.round(t.cadence));
       ui.pbar.style.width = `${clamp((r / 1.5) * 100, 0, 100)}%`;
       ui.opt.style.left = `${(0.65 / 1.5) * 100}%`;
-      ui.opt.style.width = `${((1.2 - 0.65) / 1.5) * 100}%`;
+      ui.opt.style.width = `${((1.28 - 0.65) / 1.5) * 100}%`;
       const labels: Record<PowerZoneState, string> = {
-        brownout: 'Panne', low: 'Faible', optimal: 'Optimal', tempo: 'Tempo', overcharge: 'Surrégime', cooling: 'Refroidit',
+        brownout: 'Panne', low: 'Doux', optimal: 'Opti', tempo: 'Tempo', overcharge: 'Max', cooling: 'Chaud',
       };
       ui.state.className = `wb-state ${zoneState}`;
       ui.state.textContent = labels[zoneState];
+      ui.hp.textContent = String(Math.max(0, fortressHp));
       ui.coins.textContent = String(Math.floor(coins));
-      ui.eff.textContent = `${Math.round(efficiency * 100)}%`;
-      ui.towers.textContent = `${towers.length}/${TOWER_PADS.length}`;
       ui.score.textContent = String(score);
-      const pct = Math.round(overMeter);
-      ui.ring.textContent = pct >= 100 ? 'SPRINT !' : `${pct}%`;
-      ui.ring.style.background = `conic-gradient(#5fe0ff ${pct * 3.6}deg, rgba(0,0,0,.4) 0deg)`;
-      ui.ring.style.boxShadow = pct >= 100 ? '0 0 20px #5fe0ff' : 'none';
-      ui.heat.style.width = `${clamp(heat, 0, 100)}%`;
+
       const dt2 = desiredType(t.cadence);
       ui.sm.classList.toggle('on', dt2 === 'mortar');
       ui.sc.classList.toggle('on', dt2 === 'cannon');
       ui.st.classList.toggle('on', dt2 === 'tesla');
       if (act) {
-        ui.next.textContent = `${act.kind === 'build' ? 'Construire' : 'Améliorer'} : ${TOWER_SPECS[act.type].label}`;
-        ui.nexts.textContent = `${Math.floor(Math.min(coins, act.cost))}/${act.cost} 🪙`;
+        ui.nexts.textContent = `${TOWER_SPECS[act.type].shortLabel} ${Math.floor(Math.min(coins, act.cost))}/${act.cost}`;
         ui.cbar.style.width = `${clamp((coins / act.cost) * 100, 0, 100)}%`;
       } else {
-        ui.next.textContent = 'Bastion au complet';
-        ui.nexts.textContent = '';
+        ui.nexts.textContent = 'Max';
+        ui.cbar.style.width = '100%';
       }
-      ui.hp.style.width = `${(Math.max(0, fortressHp) / FORTRESS_MAX_HP) * 100}%`;
+
+      const pct = Math.round(overMeter);
+      const isReady = pct >= 100;
+      ui.sprint.classList.toggle('ready', isReady);
+      ui.sprint.classList.toggle('overclock', overclockTimer > 0 && !isReady);
+      ui.slbl.textContent = isReady ? '⚡ SPRINT !' : overclockTimer > 0 ? '⚡ BOOST' : '⚡ Frappe';
+      ui.spct.textContent = isReady ? 'PRÊT' : overclockTimer > 0 ? `${overclockTimer.toFixed(1)}s` : `${pct}%`;
+      ui.sbar.style.width = `${overclockTimer > 0 && !isReady ? 100 : pct}%`;
+      ui.heatw.classList.toggle('on', heat > 10);
+      ui.heat.style.width = `${clamp(heat, 0, 100)}%`;
     }
   });
 
