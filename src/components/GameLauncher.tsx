@@ -18,14 +18,6 @@ interface GameLauncherProps {
   onLaunchGame: (id: GameId) => void;
   onOpenTrainerModal: () => void;
 }
-
-const UPCOMING_WAVE_3 = [
-  'Relic Run 3D (Temple Run)',
-  'Watt Bastion 3D (Tower Defense)',
-  'SkyCourier 3D (Crazy Taxi / Ghibli)',
-  'PedalTris 3D (Tetris Effect)',
-];
-
 export function GameLauncher({
   games,
   records,
@@ -179,17 +171,6 @@ export function GameLauncher({
               </article>
             );
           })}
-        </section>
-
-        <section className="upcoming-section" aria-label="Prochaine vague">
-          <h2>Bientôt dans le même launcher (Vague 3)</h2>
-          <div className="upcoming-row">
-            {UPCOMING_WAVE_3.map((label) => (
-              <span key={label} className="upcoming-chip">
-                {label}
-              </span>
-            ))}
-          </div>
         </section>
       </main>
     </div>
