@@ -387,6 +387,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   let boulderDist = BOULDER_START_DIST;
   let hits = 0;
   let score = 0;
+  let coinCount = 0;
   let combo = 0;
   let y = 0;
   let vy = 0;
@@ -411,7 +412,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
 
   const reset = () => {
     clearObstacles();
-    distance = 0; speed = MIN_RUN_SPEED; boulderDist = BOULDER_START_DIST; hits = 0; score = 0; combo = 0;
+    distance = 0; speed = MIN_RUN_SPEED; boulderDist = BOULDER_START_DIST; hits = 0; score = 0; coinCount = 0; combo = 0;
     y = 0; vy = 0; jumpCd = 0; sliding = false; lowTime = 0; adrenaline = 0; stumble = 0; over = false;
     nextObstacleZ = -60; kindIdx = 0;
     endEl?.remove(); endEl = null;
@@ -428,12 +429,12 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
 
   const endGame = () => {
     over = true;
-    bridge.reportScore(Math.round(score), { distance: Math.round(distance) });
+    bridge.reportScore(Math.round(score), { distance: Math.round(distance), pieces: coinCount });
     bridge.setGrade(0, 0);
     endEl = document.createElement('div');
     endEl.className = 'rr-pill rr-end';
-    endEl.innerHTML = `<h2>🪨 Écrasé par le rocher !</h2><p>Distance : <b>${Math.round(distance)} m</b></p>
-      <p>Trésor : <b>${Math.round(score)}</b> 🪙</p><button type="button">Retenter l’expédition</button>`;
+    endEl.innerHTML = `<h2>🪨 Écrasé par le rocher !</h2><p>Distance : <b>${Math.round(distance)} m</b> · Pièces : <b>${coinCount}</b> 🪙</p>
+      <p>Score : <b>${Math.round(score)}</b></p><button type="button">Retenter l’expédition</button>`;
     endEl.querySelector('button')?.addEventListener('click', reset);
     overlay.appendChild(endEl);
   };
@@ -551,6 +552,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
       if (!c.taken && Math.abs(c.z) < 0.9 && Math.abs(c.y - (y + 1.0)) < 1.15) {
         c.taken = true;
         c.mesh.visible = false;
+        coinCount += 1;
         score += 10 * Math.max(1, combo);
         bridge.audio.playRing(2);
       }
@@ -599,8 +601,6 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     (scene.background as THREE.Color).lerp(new THREE.Color(zoneInfo.zone.skyTint), dt * 0.5);
     sun.intensity = damp(sun.intensity, zoneInfo.zone.sunIntensity, 0.5, dt);
 
-    if (!over) score += ds * 0.5;
-
     // ---- HUD ----
     hudT -= dt;
     if (hudT <= 0) {
@@ -610,7 +610,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
       ui.grade.textContent = (zoneInfo.grade >= 0 ? '+' : '') + zoneInfo.grade.toFixed(0);
       ui.bd.textContent = boulderDist.toFixed(0);
       ui.bf.style.width = `${clamp((boulderDist / BOULDER_MAX_DIST) * 100, 0, 100)}%`;
-      ui.sc.textContent = Math.round(score).toLocaleString('fr-FR');
+      ui.sc.textContent = coinCount.toLocaleString('fr-FR');
       ui.lives.textContent = '❤️'.repeat(MAX_BOULDER_HITS - hits) + '🖤'.repeat(hits) + (combo > 1 ? ` ×${combo}` : '');
       ui.zone.textContent = zoneInfo.zone.name;
       ui.vign.style.boxShadow = `inset 0 0 160px rgba(255,40,0,${(danger * 0.55).toFixed(2)})`;
