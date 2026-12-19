@@ -178,7 +178,9 @@ export class SmartTrainerBluetooth {
         await this.enqueueWrite(new Uint8Array([0x00])); // 0x00 Request Control
         await this.enqueueWrite(new Uint8Array([0x07])); // 0x07 Start or Resume
         this.hasControl = true;
-        callbacks.onStatus?.('FTMS connecté (puissance, cadence & résistance actives)');
+        // Immediately reset trainer brake to light flat 0% instead of keeping prior heavy grade
+        this.setSimulationGrade(0, 0);
+        callbacks.onStatus?.('FTMS connecté (résistance remise à plat 0 %)');
       } catch {
         callbacks.onStatus?.('FTMS lecture seule (résistance non contrôlable)');
       }
@@ -239,16 +241,16 @@ export class SmartTrainerBluetooth {
    */
   public setSimulationGrade(gradePercent: number, windMps = 0): void {
     if (!this.controlPoint || !this.hasControl) return;
-    const clampedGrade = Math.max(-8, Math.min(18, gradePercent));
-    const clampedWind = Math.max(-15, Math.min(25, windMps));
+    const clampedGrade = Math.max(-4, Math.min(12, gradePercent));
+    const clampedWind = Math.max(-10, Math.min(15, windMps));
 
     const buf = new ArrayBuffer(7);
     const view = new DataView(buf);
     view.setUint8(0, 0x11); // OpCode: Set Indoor Bike Simulation Parameters
     view.setInt16(1, Math.round(clampedWind * 1000), true); // 0.001 m/s
     view.setInt16(3, Math.round(clampedGrade * 100), true); // 0.01 %
-    view.setUint8(5, 40); // Crr = 0.0040
-    view.setUint8(6, 51); // Cw = 0.51 kg/m
+    view.setUint8(5, 30); // Crr = 0.0030 (smooth indoor roll)
+    view.setUint8(6, 35); // Cw = 0.35 kg/m (light aero drag)
 
     void this.enqueueWrite(new Uint8Array(buf));
   }

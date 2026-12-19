@@ -135,45 +135,33 @@ export function GameLauncher({
       </header>
 
       <main className="hub-main">
-        <section className="hub-hero">
-          <div>
-            <h1>Choisis ton jeu 3D</h1>
-            <p>
-              Des classiques d&apos;arcade réinventés pour ton home trainer : 100 % pilotés aux watts
-              (un seul critère : % FTP + sprints !) avec retour de force FTMS — et mode simulation intégré pour tester sans vélo.
-            </p>
-          </div>
+        <div className="hub-top-bar">
+          <h1 className="hub-title">Choisis ton jeu 3D</h1>
 
-          <div className="trainer-note">
-            <span>
-              Source : <strong>{isConnected ? telemetry.deviceName || 'Bluetooth FTMS' : 'Simulateur clavier'}</strong>
-            </span>
-          </div>
-        </section>
-
-        <nav className="filter-row" aria-label="Filtrer les jeux">
-          <button
-            type="button"
-            className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
-            onClick={() => setFilter('all')}
-          >
-            Tous ({games.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${filter === 'arcade' ? 'active' : ''}`}
-            onClick={() => setFilter('arcade')}
-          >
-            ⚡ Arcade ({arcadeCount})
-          </button>
-          <button
-            type="button"
-            className={`filter-chip ${filter === 'christmas' ? 'active' : ''}`}
-            onClick={() => setFilter('christmas')}
-          >
-            🎄 Noël ({christmasCount})
-          </button>
-        </nav>
+          <nav className="filter-row" aria-label="Filtrer les jeux">
+            <button
+              type="button"
+              className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
+              onClick={() => setFilter('all')}
+            >
+              Tous ({games.length})
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${filter === 'arcade' ? 'active' : ''}`}
+              onClick={() => setFilter('arcade')}
+            >
+              ⚡ Arcade ({arcadeCount})
+            </button>
+            <button
+              type="button"
+              className={`filter-chip ${filter === 'christmas' ? 'active' : ''}`}
+              onClick={() => setFilter('christmas')}
+            >
+              🎄 Noël ({christmasCount})
+            </button>
+          </nav>
+        </div>
 
         <section className="games-grid" aria-label="Jeux disponibles">
           {visibleGames.map((game) => {
@@ -207,20 +195,6 @@ export function GameLauncher({
                   <div className="game-card-title-row">
                     <h2 className="game-card-title">{game.title}</h2>
                     <span className="game-card-inspiration">{game.subtitle}</span>
-                  </div>
-
-                  <p className="game-card-desc">{game.description}</p>
-
-                  <div className="game-controls-list">
-                    <div>
-                      <strong>Watts :</strong> {game.controlsSummary.power}
-                    </div>
-                    <div>
-                      <strong>Bonus / Sprint :</strong> {game.controlsSummary.cadence}
-                    </div>
-                    <div>
-                      <strong>Résistance FTMS :</strong> {game.controlsSummary.resistance}
-                    </div>
                   </div>
 
                   <div className="game-card-footer">

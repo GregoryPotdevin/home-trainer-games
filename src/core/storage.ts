@@ -1,26 +1,45 @@
 import type { GameId, GameRecord, RiderProfile } from './types';
 
-const PROFILE_KEY = 'htg_rider_profile_v1';
+const PROFILE_KEY = 'htg_rider_profile_v2';
+const LEGACY_PROFILE_KEY = 'htg_rider_profile_v1';
 const RECORDS_KEY = 'htg_game_records_v1';
 
 export const DEFAULT_PROFILE: RiderProfile = {
   ftp: 230,
   weightKg: 75,
   smoothingSec: 1.0,
-  resistanceScale: 0.8,
+  resistanceMode: 'fixed',
+  fixedGrade: 0,
+  resistanceScale: 0.4,
   soundEnabled: true,
 };
 
 export function loadProfile(): RiderProfile {
   try {
     const raw = localStorage.getItem(PROFILE_KEY);
-    if (!raw) return { ...DEFAULT_PROFILE };
+    if (!raw) {
+      // Preserve FTP / weight / sound from v1, but reset resistance to gentle fixed 0%
+      const legacyRaw = localStorage.getItem(LEGACY_PROFILE_KEY);
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as Partial<RiderProfile>;
+        return {
+          ...DEFAULT_PROFILE,
+          ftp: clampNum(legacy.ftp, 80, 500, DEFAULT_PROFILE.ftp),
+          weightKg: clampNum(legacy.weightKg, 40, 150, DEFAULT_PROFILE.weightKg),
+          smoothingSec: clampNum(legacy.smoothingSec, 0.4, 3.0, DEFAULT_PROFILE.smoothingSec),
+          soundEnabled: typeof legacy.soundEnabled === 'boolean' ? legacy.soundEnabled : DEFAULT_PROFILE.soundEnabled,
+        };
+      }
+      return { ...DEFAULT_PROFILE };
+    }
     const parsed = JSON.parse(raw) as Partial<RiderProfile>;
     return {
       ftp: clampNum(parsed.ftp, 80, 500, DEFAULT_PROFILE.ftp),
       weightKg: clampNum(parsed.weightKg, 40, 150, DEFAULT_PROFILE.weightKg),
       smoothingSec: clampNum(parsed.smoothingSec, 0.4, 3.0, DEFAULT_PROFILE.smoothingSec),
-      resistanceScale: clampNum(parsed.resistanceScale, 0, 1.5, DEFAULT_PROFILE.resistanceScale),
+      resistanceMode: parsed.resistanceMode === 'dynamic' ? 'dynamic' : 'fixed',
+      fixedGrade: clampNum(parsed.fixedGrade, -4, 12, DEFAULT_PROFILE.fixedGrade),
+      resistanceScale: clampNum(parsed.resistanceScale, 0, 1.3, DEFAULT_PROFILE.resistanceScale),
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : DEFAULT_PROFILE.soundEnabled,
     };
   } catch {

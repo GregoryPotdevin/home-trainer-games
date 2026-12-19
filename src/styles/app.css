@@ -148,48 +148,28 @@
 
 /* ===== Main Content ===== */
 .hub-main {
-  max-width: 1320px;
+  max-width: 1400px;
   width: 100%;
   margin: 0 auto;
-  padding: 36px 28px 64px;
+  padding: 20px 24px 40px;
   flex: 1;
 }
 
-.hub-hero {
+.hub-top-bar {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 32px;
+  gap: 16px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 
-.hub-hero h1 {
-  margin: 0 0 8px;
-  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-}
-
-.hub-hero p {
+.hub-title {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 1.02rem;
-  max-width: 660px;
-  line-height: 1.5;
-}
-
-.trainer-note {
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  font-size: 0.84rem;
-  color: var(--text-secondary);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
 }
 
 .connect-label-short {
@@ -200,10 +180,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 20px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
 }
 
 .filter-row::-webkit-scrollbar {
@@ -212,12 +190,12 @@
 
 .filter-chip {
   flex-shrink: 0;
-  padding: 7px 14px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
@@ -238,13 +216,14 @@
 /* ===== Game Cards Grid ===== */
 .games-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .games-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
   }
 }
 
@@ -327,10 +306,10 @@
 }
 
 .game-card-body {
-  padding: 18px 20px 20px;
+  padding: 12px 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
 }
 
@@ -338,59 +317,115 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  gap: 2px;
 }
 
 .game-card-title {
   margin: 0;
-  font-size: 1.32rem;
+  font-size: 1.08rem;
   font-weight: 800;
   letter-spacing: -0.02em;
 }
 
 .game-card-inspiration {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
-}
-
-.game-card-desc {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.game-controls-list {
-  margin: 2px 0 4px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: rgba(11, 14, 19, 0.55);
-  border: 1px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.game-controls-list strong {
-  color: var(--text-primary);
-  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .game-card-footer {
   margin-top: auto;
-  padding-top: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
 }
 
 .workout-pill {
-  font-size: 0.76rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.btn-play {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}
+
+.mode-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+.resistance-bar {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(11, 14, 19, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  touch-action: manipulation;
+}
+
+.res-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.res-btn:active {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+.res-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 58px;
+  line-height: 1.05;
+}
+
+.res-info strong {
+  font-size: 0.92rem;
+  color: #fde68a;
+}
+
+.res-info span {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 @media (max-width: 700px) {
@@ -424,11 +459,7 @@
   .brand-sub,
   .telemetry-strip,
   .connect-label-full,
-  .hub-hero p,
-  .trainer-note,
   .game-card-tag,
-  .game-card-desc,
-  .game-controls-list,
   .workout-pill {
     display: none;
   }
@@ -449,19 +480,17 @@
     padding: 6px;
   }
   .hub-main {
-    padding: 12px 10px 28px;
+    padding: 10px 10px 24px;
   }
-  .hub-hero {
+  .hub-top-bar {
+    gap: 8px;
     margin-bottom: 10px;
-    gap: 0;
   }
-  .hub-hero h1 {
-    font-size: 1.2rem;
-    margin: 0;
+  .hub-title {
+    font-size: 1.15rem;
   }
   .filter-row {
     gap: 6px;
-    margin-bottom: 12px;
   }
   .filter-chip {
     padding: 5px 11px;
@@ -496,13 +525,6 @@
   }
   .game-card-inspiration {
     font-size: 0.7rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .game-card-footer {
-    padding-top: 2px;
   }
   .game-card-footer .btn-play {
     width: 100%;

@@ -142,23 +142,57 @@ export function TrainerModal({
             />
           </div>
 
+          <div className="mode-toggle-row" style={{ marginBottom: 12 }}>
+            <button
+              type="button"
+              className={`btn btn-sm ${profile.resistanceMode === 'fixed' ? 'btn-primary' : ''}`}
+              onClick={() => trainerStore.setResistanceMode('fixed')}
+            >
+              Résistance fixe (recommandé)
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${profile.resistanceMode === 'dynamic' ? 'btn-primary' : ''}`}
+              onClick={() => trainerStore.setResistanceMode('dynamic')}
+            >
+              Relief des jeux (FTMS)
+            </button>
+          </div>
+
           <div className="field-row">
-            <label htmlFor="resist-range">
-              Intensité retour de force : <strong className="mono">{Math.round(profile.resistanceScale * 100)}%</strong>
+            <label htmlFor="fixed-grade-range">
+              Résistance de base : <strong className="mono">{profile.fixedGrade > 0 ? `+${profile.fixedGrade.toFixed(1)}` : profile.fixedGrade.toFixed(1)}%</strong>
             </label>
             <input
-              id="resist-range"
+              id="fixed-grade-range"
               type="range"
-              min={0}
-              max={1.3}
-              step={0.1}
-              value={profile.resistanceScale}
-              onChange={(e) => trainerStore.updateProfile({ resistanceScale: Number(e.target.value) })}
+              min={-4}
+              max={12}
+              step={0.5}
+              value={profile.fixedGrade}
+              onChange={(e) => trainerStore.setFixedGrade(Number(e.target.value))}
             />
           </div>
 
+          {profile.resistanceMode === 'dynamic' && (
+            <div className="field-row">
+              <label htmlFor="resist-range">
+                Intensité des côtes : <strong className="mono">{Math.round(profile.resistanceScale * 100)}%</strong>
+              </label>
+              <input
+                id="resist-range"
+                type="range"
+                min={0}
+                max={1.3}
+                step={0.1}
+                value={profile.resistanceScale}
+                onChange={(e) => trainerStore.updateProfile({ resistanceScale: Number(e.target.value) })}
+              />
+            </div>
+          )}
+
           <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Astuce Direto XR-T : garde le lissage à <strong>0.8–1.0 s</strong> pour que la raquette de WattBreaker et l&apos;altitude d&apos;AeroGlide répondent instantanément.
+            Par défaut la résistance est <strong>fixée à 0 % (plat)</strong> et ajustable directement à l&apos;écran avec les boutons <strong>− / +</strong> pendant la partie.
           </p>
         </div>
 

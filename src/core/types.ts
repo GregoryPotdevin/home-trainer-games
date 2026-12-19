@@ -13,6 +13,8 @@ export type GameId =
   | 'skycourier'
   | 'pedaltris';
 
+export type ResistanceMode = 'fixed' | 'dynamic';
+
 export interface RiderProfile {
   /** Functional Threshold Power in Watts (used to normalize difficulty across riders) */
   ftp: number;
@@ -20,7 +22,11 @@ export interface RiderProfile {
   weightKg: number;
   /** Power smoothing window in seconds (0.8 = ultra reactive, 2.0 = balanced, 3.0 = smooth) */
   smoothingSec: number;
-  /** Multiplier for smart trainer resistance / grade feedback (0 = off, 0.5 = 50%, 1.0 = 100%) */
+  /** Fixed base resistance mode vs dynamic game hills */
+  resistanceMode: ResistanceMode;
+  /** Fixed road grade (%) used in 'fixed' mode (and baseline in 'dynamic' mode) */
+  fixedGrade: number;
+  /** Multiplier for dynamic game resistance / grade feedback (0 = off, 0.5 = 50%, 1.0 = 100%) */
   resistanceScale: number;
   /** Master sound toggle */
   soundEnabled: boolean;

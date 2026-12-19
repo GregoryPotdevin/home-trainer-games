@@ -189,6 +189,42 @@ export function GameViewport({
         )}
       </div>
 
+      {isConnected && (
+        <div className="resistance-bar" aria-label="Réglage résistance home trainer">
+          <button
+            type="button"
+            className="res-btn"
+            onClick={() => trainerStore.nudgeFixedGrade(-0.5)}
+            aria-label="Diminuer la résistance"
+          >
+            −
+          </button>
+          <div className="res-info mono">
+            <strong>{profile.fixedGrade > 0 ? `+${profile.fixedGrade.toFixed(1)}` : profile.fixedGrade.toFixed(1)}%</strong>
+            <span>{profile.resistanceMode === 'fixed' ? 'Fixe' : 'Relief'}</span>
+          </div>
+          <button
+            type="button"
+            className="res-btn"
+            onClick={() => trainerStore.nudgeFixedGrade(0.5)}
+            aria-label="Augmenter la résistance"
+          >
+            +
+          </button>
+          <span className="shell-divider" />
+          <button
+            type="button"
+            className={`shell-btn ${profile.resistanceMode === 'fixed' ? 'active' : ''}`}
+            onClick={() =>
+              trainerStore.setResistanceMode(profile.resistanceMode === 'fixed' ? 'dynamic' : 'fixed')
+            }
+            title="Basculer entre résistance fixe et relief du jeu"
+          >
+            {profile.resistanceMode === 'fixed' ? 'Fixe' : 'Jeu'}
+          </button>
+        </div>
+      )}
+
       <SimulatorBar
         visible={!isConnected && showSimBar}
         simPower={trainerStore.getSimTargetPower()}
@@ -204,11 +240,44 @@ export function GameViewport({
             </div>
 
             <div className="modal-section">
+              <p className="modal-section-title">Résistance Direto XR-T</p>
+              <div className="mode-toggle-row">
+                <button
+                  type="button"
+                  className={`btn btn-sm ${profile.resistanceMode === 'fixed' ? 'btn-primary' : ''}`}
+                  onClick={() => trainerStore.setResistanceMode('fixed')}
+                >
+                  Fixe (recommandé)
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${profile.resistanceMode === 'dynamic' ? 'btn-primary' : ''}`}
+                  onClick={() => trainerStore.setResistanceMode('dynamic')}
+                >
+                  Relief du jeu
+                </button>
+              </div>
+              <div className="field-row" style={{ marginTop: 10 }}>
+                <label htmlFor="pause-grade-range">
+                  Niveau de base : <strong className="mono">{profile.fixedGrade > 0 ? `+${profile.fixedGrade.toFixed(1)}` : profile.fixedGrade.toFixed(1)}%</strong>
+                </label>
+                <input
+                  id="pause-grade-range"
+                  type="range"
+                  min={-4}
+                  max={12}
+                  step={0.5}
+                  value={profile.fixedGrade}
+                  onChange={(e) => trainerStore.setFixedGrade(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            <div className="modal-section">
               <p className="modal-section-title">Commandes vélo</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                 <div><strong style={{ color: 'var(--text-primary)' }}>Watts :</strong> {game.meta.controlsSummary.power}</div>
                 <div><strong style={{ color: 'var(--text-primary)' }}>Bonus / Sprint :</strong> {game.meta.controlsSummary.cadence}</div>
-                <div><strong style={{ color: 'var(--text-primary)' }}>Résistance :</strong> {game.meta.controlsSummary.resistance}</div>
                 {wakeLockActive && (
                   <div style={{ color: '#86efac', fontSize: '0.8rem', marginTop: 2 }}>
                     ● Écran maintenu éveillé pendant la séance

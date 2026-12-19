@@ -183,10 +183,51 @@ class TrainerStore {
   }
 
   public updateProfile(partial: Partial<RiderProfile>): void {
+    const prevMode = this.profile.resistanceMode;
+    const prevFixed = this.profile.fixedGrade;
+    const prevScale = this.profile.resistanceScale;
     this.profile = { ...this.profile, ...partial };
     soundEngine.setEnabled(this.profile.soundEnabled);
     saveProfile(this.profile);
+
+    if (
+      prevMode !== this.profile.resistanceMode ||
+      prevFixed !== this.profile.fixedGrade ||
+      prevScale !== this.profile.resistanceScale
+    ) {
+      this.pushGradeImmediate(this.profile.fixedGrade, 0);
+    }
     this.emit();
+  }
+
+  public setFixedGrade(gradePercent: number): void {
+    const clamped = Math.max(-4, Math.min(12, Math.round(gradePercent * 2) / 2));
+    this.profile = { ...this.profile, fixedGrade: clamped };
+    saveProfile(this.profile);
+    this.pushGradeImmediate(clamped, 0);
+    this.emit();
+  }
+
+  public nudgeFixedGrade(delta: number): void {
+    this.setFixedGrade(this.profile.fixedGrade + delta);
+  }
+
+  public setResistanceMode(mode: RiderProfile['resistanceMode']): void {
+    this.profile = { ...this.profile, resistanceMode: mode };
+    saveProfile(this.profile);
+    this.pushGradeImmediate(this.profile.fixedGrade, 0);
+    this.emit();
+  }
+
+  private pushGradeImmediate(gradePercent: number, windMps = 0): void {
+    const clamped = Math.max(-4, Math.min(12, gradePercent));
+    this.appliedGrade = clamped;
+    this.lastSentGrade = clamped;
+    this.lastSentWind = windMps;
+    this.lastGradeSentAt = performance.now();
+    if (this.connectionState === 'connected' && this.ble.supportsResistanceControl) {
+      this.ble.setSimulationGrade(clamped, windMps);
+    }
   }
 
   // --- Simulator Controls ---
@@ -249,6 +290,8 @@ class TrainerStore {
       });
       this.connectionState = 'connected';
       this.statusMessage = `Connecté à ${name}`;
+      // Immediately apply user's fixed baseline grade (default 0% flat!)
+      this.pushGradeImmediate(this.profile.fixedGrade, 0);
       this.emit();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur de connexion Bluetooth';
@@ -275,33 +318,35 @@ class TrainerStore {
   }
 
   /**
-   * Throttled road-grade feedback to Direto XR-T (max ~2 Hz and only on meaningful delta).
+   * Applies resistance to the Direto XR-T:
+   * - In 'fixed' mode (default): ignores game hills and holds profile.fixedGrade constantly.
+   * - In 'dynamic' mode: adds gently scaled game slopes on top of profile.fixedGrade.
    */
   public setGrade(gradePercent: number, windMps = 0): void {
-    const scaledGrade = gradePercent * this.profile.resistanceScale;
-    this.appliedGrade = scaledGrade;
+    const isDynamic = this.profile.resistanceMode === 'dynamic';
+    const rawTarget = isDynamic
+      ? this.profile.fixedGrade + gradePercent * this.profile.resistanceScale
+      : this.profile.fixedGrade;
+    const targetGrade = Math.max(-4, Math.min(12, rawTarget));
+    const targetWind = isDynamic ? windMps * this.profile.resistanceScale : 0;
+    this.appliedGrade = targetGrade;
 
     if (this.connectionState !== 'connected' || !this.ble.supportsResistanceControl) return;
 
     const now = performance.now();
-    const gradeDelta = Math.abs(scaledGrade - this.lastSentGrade);
-    const windDelta = Math.abs(windMps - this.lastSentWind);
+    const gradeDelta = Math.abs(targetGrade - this.lastSentGrade);
+    const windDelta = Math.abs(targetWind - this.lastSentWind);
 
     if (now - this.lastGradeSentAt >= 450 && (gradeDelta >= 0.35 || windDelta >= 1.5)) {
       this.lastGradeSentAt = now;
-      this.lastSentGrade = scaledGrade;
-      this.lastSentWind = windMps;
-      this.ble.setSimulationGrade(scaledGrade, windMps);
+      this.lastSentGrade = targetGrade;
+      this.lastSentWind = targetWind;
+      this.ble.setSimulationGrade(targetGrade, targetWind);
     }
   }
 
   public resetResistance(): void {
-    this.appliedGrade = 0;
-    this.lastSentGrade = 0;
-    this.lastSentWind = 0;
-    if (this.connectionState === 'connected') {
-      this.ble.setSimulationGrade(0, 0);
-    }
+    this.pushGradeImmediate(this.profile.fixedGrade, 0);
   }
 }
 
