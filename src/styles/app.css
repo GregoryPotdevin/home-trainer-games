@@ -248,118 +248,7 @@
   }
 }
 
-@media (max-width: 700px) {
-  .hub-header-inner {
-    padding: 8px 12px;
-    gap: 8px;
-    flex-wrap: nowrap;
-  }
-  .brand {
-    gap: 8px;
-    min-width: 0;
-  }
-  .brand-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 8px;
-    font-size: 0.88rem;
-  }
-  .brand-name {
-    font-size: 0.94rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .brand-sub,
-  .telemetry-strip,
-  .connect-label-full,
-  .hub-hero p,
-  .trainer-note,
-  .game-card-tag,
-  .game-card-desc,
-  .game-controls-list,
-  .workout-pill {
-    display: none;
-  }
-  .connect-label-short {
-    display: inline;
-  }
-  .header-controls {
-    gap: 6px;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
-  }
-  .header-controls .btn {
-    padding: 7px 10px;
-    font-size: 0.78rem;
-    gap: 5px;
-  }
-  .header-controls .btn-icon {
-    padding: 7px;
-  }
-  .hub-main {
-    padding: 12px 10px 28px;
-  }
-  .hub-hero {
-    margin-bottom: 10px;
-    gap: 0;
-  }
-  .hub-hero h1 {
-    font-size: 1.2rem;
-    margin: 0;
-  }
-  .filter-row {
-    gap: 6px;
-    margin-bottom: 12px;
-  }
-  .filter-chip {
-    padding: 5px 11px;
-    font-size: 0.78rem;
-  }
-  .games-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .game-card {
-    border-radius: 12px;
-  }
-  .game-card:hover {
-    transform: none;
-  }
-  .game-card-media {
-    aspect-ratio: 16 / 10;
-  }
-  .game-card-record {
-    top: 6px;
-    right: 6px;
-    padding: 3px 6px;
-    font-size: 0.68rem;
-  }
-  .game-card-body {
-    padding: 9px 10px 10px;
-    gap: 6px;
-  }
-  .game-card-title {
-    font-size: 0.92rem;
-    line-height: 1.15;
-  }
-  .game-card-inspiration {
-    font-size: 0.7rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .game-card-footer {
-    padding-top: 2px;
-  }
-  .game-card-footer .btn-play {
-    width: 100%;
-    padding: 7px 10px;
-    font-size: 0.78rem;
-    border-radius: 8px;
-  }
-}
+
 
 .game-card {
   background: var(--bg-surface);
@@ -502,6 +391,119 @@
   font-size: 0.76rem;
   color: var(--text-muted);
   font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .hub-header-inner {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .brand {
+    gap: 8px;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+  }
+  .brand-name {
+    font-size: 0.94rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-sub,
+  .telemetry-strip,
+  .connect-label-full,
+  .hub-hero p,
+  .trainer-note,
+  .game-card-tag,
+  .game-card-desc,
+  .game-controls-list,
+  .workout-pill {
+    display: none;
+  }
+  .connect-label-short {
+    display: inline;
+  }
+  .header-controls {
+    gap: 6px;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .header-controls .btn {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    gap: 5px;
+  }
+  .header-controls .btn-icon {
+    padding: 7px;
+  }
+  .hub-main {
+    padding: 12px 10px 28px;
+  }
+  .hub-hero {
+    margin-bottom: 10px;
+    gap: 0;
+  }
+  .hub-hero h1 {
+    font-size: 1.2rem;
+    margin: 0;
+  }
+  .filter-row {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .filter-chip {
+    padding: 5px 11px;
+    font-size: 0.78rem;
+  }
+  .games-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .game-card {
+    border-radius: 12px;
+  }
+  .game-card:hover {
+    transform: none;
+  }
+  .game-card-media {
+    aspect-ratio: 16 / 10;
+  }
+  .game-card-record {
+    top: 6px;
+    right: 6px;
+    padding: 3px 6px;
+    font-size: 0.68rem;
+  }
+  .game-card-body {
+    padding: 9px 10px 10px;
+    gap: 6px;
+  }
+  .game-card-title {
+    font-size: 0.92rem;
+    line-height: 1.15;
+  }
+  .game-card-inspiration {
+    font-size: 0.7rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .game-card-footer {
+    padding-top: 2px;
+  }
+  .game-card-footer .btn-play {
+    width: 100%;
+    padding: 7px 10px;
+    font-size: 0.78rem;
+    border-radius: 8px;
+  }
 }
 
 /* ===== Upcoming Wave Teaser ===== */
