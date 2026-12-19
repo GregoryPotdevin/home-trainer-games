@@ -122,7 +122,7 @@ export const synthpedalGame: GameModule = {
     let trackIndex = 0;
     let currentTrack: SynthTrack = SYNTH_TRACKS[trackIndex];
     let activeNotes: ActiveNoteState[] = [];
-    let currentBeat = -2.0; // 2-beat musical lead-in
+    let currentBeat = -6.0; // 6-beat musical lead-in so riders settle into pace
     let lastEighthStep = -1;
     let elapsed = 0;
 

@@ -146,8 +146,8 @@ export function mountStarWatt(container: HTMLElement, bridge: GameBridge): Mount
   let calloutTone: 'cyan' | 'gold' | 'red' = 'cyan';
   let calloutTimer = 0;
 
-  let hazardSpawnTimer = 3.2;
-  let enemySpawnTimer = 1.6;
+  let hazardSpawnTimer = 4.5;
+  let enemySpawnTimer = 4.2;
   let hazardPatternIndex = 0;
 
   let appliedGrade = 0;
@@ -242,8 +242,8 @@ export function mountStarWatt(container: HTMLElement, bridge: GameBridge): Mount
     boostVignette = 0;
     shakeIntensity = 0;
 
-    hazardSpawnTimer = 3.2;
-    enemySpawnTimer = 3.2;
+    hazardSpawnTimer = 4.5;
+    enemySpawnTimer = 4.2;
     hazardPatternIndex = 0;
     bossAtmosphere = 0;
     appliedGrade = 0;

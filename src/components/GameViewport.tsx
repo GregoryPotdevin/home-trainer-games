@@ -45,8 +45,18 @@ export function GameViewport({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mountedRef = useRef<MountedGame | null>(null);
   const pausedRef = useRef(false);
+  const waitingRef = useRef(false);
+
+  const shouldWaitForPedal = (conn: ConnectionState) => {
+    const tel = trainerStore.getTelemetry();
+    const activeWatts = Math.max(tel.rawPower, tel.fastPower);
+    if (activeWatts >= 15 || tel.isPedaling) return false;
+    return conn === 'connected' || trainerStore.getSimTargetPower() < 15;
+  };
 
   const [paused, setPaused] = useState(false);
+  const [waitingForPedal, setWaitingForPedal] = useState(() => shouldWaitForPedal(connectionState));
+  const [liveWatts, setLiveWatts] = useState(() => Math.round(trainerStore.getTelemetry().rawPower));
   const [showSimBar, setShowSimBar] = useState(connectionState !== 'connected');
   const fullscreen = useFullscreen();
   const wakeLockActive = useScreenWakeLock(true);
@@ -54,6 +64,22 @@ export function GameViewport({
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+
+  useEffect(() => {
+    waitingRef.current = waitingForPedal;
+  }, [waitingForPedal]);
+
+  useEffect(() => {
+    if (!waitingForPedal) return;
+    return trainerStore.subscribe(() => {
+      const tel = trainerStore.getTelemetry();
+      const watts = Math.round(Math.max(tel.rawPower, tel.fastPower));
+      setLiveWatts(watts);
+      if (watts >= 15 || tel.isPedaling) {
+        setWaitingForPedal(false);
+      }
+    });
+  }, [waitingForPedal]);
 
   useEffect(() => {
     if (connectionState === 'connected') {
@@ -66,6 +92,10 @@ export function GameViewport({
     const container = hostRef.current;
     if (!container) return;
 
+    const initialWait = shouldWaitForPedal(connectionState);
+    waitingRef.current = initialWait;
+    setWaitingForPedal(initialWait);
+
     const bridge: GameBridge = {
       getTelemetry: () => trainerStore.getTelemetry(),
       getProfile: () => trainerStore.getProfile(),
@@ -73,7 +103,7 @@ export function GameViewport({
       audio: soundEngine,
       reportScore: (score) => onScoreReported(score),
       exitToHub: () => onExit(),
-      isPaused: () => pausedRef.current,
+      isPaused: () => pausedRef.current || waitingRef.current,
     };
 
     const instance = game.mount(container, bridge);
@@ -86,6 +116,7 @@ export function GameViewport({
       } else if (e.code === 'KeyR' && pausedRef.current) {
         instance.restart?.();
         setPaused(false);
+        setWaitingForPedal(shouldWaitForPedal(connectionState));
       } else if (e.code === 'KeyF') {
         void toggleFullscreen();
       }
@@ -99,6 +130,7 @@ export function GameViewport({
       mountedRef.current = null;
       container.innerHTML = '';
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game, onExit, onScoreReported]);
 
   const isConnected = connectionState === 'connected';
@@ -131,6 +163,7 @@ export function GameViewport({
           onClick={() => {
             mountedRef.current?.restart?.();
             setPaused(false);
+            setWaitingForPedal(shouldWaitForPedal(connectionState));
           }}
           title="Recommencer"
           aria-label="Recommencer"
@@ -232,6 +265,23 @@ export function GameViewport({
         ftp={profile.ftp}
       />
 
+      {waitingForPedal && !paused && (
+        <div className="pedal-wait-pill" role="status" aria-live="polite">
+          <span className="pedal-wait-icon" aria-hidden="true">🚴</span>
+          <div className="pedal-wait-copy">
+            <strong>Pédale pour démarrer</strong>
+            <span className="mono">{liveWatts} W · pause auto active</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setWaitingForPedal(false)}
+          >
+            Démarrer
+          </button>
+        </div>
+      )}
+
       {paused && (
         <div className="modal-backdrop" onClick={() => setPaused(false)}>
           <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
@@ -302,6 +352,7 @@ export function GameViewport({
                 onClick={() => {
                   mountedRef.current?.restart?.();
                   setPaused(false);
+                  setWaitingForPedal(shouldWaitForPedal(connectionState));
                 }}
               >
                 <RotateCcw size={16} /> Recommencer la partie

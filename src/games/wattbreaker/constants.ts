@@ -18,7 +18,7 @@ export const BALL_MAX_SPEED = 18.5;
 
 export const SMASH_CADENCE_THRESHOLD = 92;
 export const MAX_SHIELDS = 3;
-export const RELAUNCH_DELAY_SEC = 1.5;
+export const RELAUNCH_DELAY_SEC = 3.0;
 
 export type PowerupKind = 'wide' | 'multiball' | 'fireball' | 'shield';
 

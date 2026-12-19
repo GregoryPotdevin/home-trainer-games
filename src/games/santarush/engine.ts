@@ -201,7 +201,7 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
 
   const announceRush = () => {
     const cfg = getWaveConfig(wave);
-    toast(cfg.title, 'gold', 2600);
+    toast(wave === 0 ? `${cfg.title} · Échauffement 10s` : cfg.title, 'gold', 2800);
     bridge.audio.playCountdown(true);
   };
 
@@ -262,6 +262,8 @@ export function mountSantaRush(container: HTMLElement, bridge: GameBridge): Moun
         if (rescueTimer > 0) {
           rescueTimer -= dt;
           gap = damp(gap, START_GAP_METERS, 1.8, dt);
+        } else if (wave === 0 && phaseTime < 10) {
+          gap = Math.max(START_GAP_METERS, clamp(gap + Math.max(0, eff) * dt, 1.2, MAX_GAP_METERS));
         } else {
           gap = clamp(gap + eff * dt, 1.2, MAX_GAP_METERS);
         }

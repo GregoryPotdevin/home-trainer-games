@@ -381,7 +381,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
   let fx: Fx[] = [];
   let wave = 0;
   let waveTime = 0;
-  let prep = WAVE_PREP_SEC;
+  let prep = 10.0;
   let spawnQueue: Array<{ at: number; type: EnemyType; lane: 0 | 1 }> = [];
   let fortressHp = FORTRESS_MAX_HP;
   let coins = STARTING_COINS;
@@ -628,7 +628,7 @@ export function mountWattBastion(container: HTMLElement, bridge: GameBridge): Mo
     for (const s of shots) disposeObj(s.mesh);
     for (const f of fx) disposeObj(f.obj);
     enemies = []; towers = []; shots = []; fx = [];
-    wave = 0; waveTime = 0; prep = WAVE_PREP_SEC; spawnQueue = []; fortressHp = FORTRESS_MAX_HP; coins = STARTING_COINS;
+    wave = 0; waveTime = 0; prep = 10.0; spawnQueue = []; fortressHp = FORTRESS_MAX_HP; coins = STARTING_COINS;
     score = 0; kills = 0; overMeter = 55; heat = 0; cooling = 0; choiceT = 0; over = false;
     overclockTimer = 0; sprintGrace = 0; surgeCd = 0; emaPower = 0; readyNotified = false;
     endEl?.remove(); endEl = null;

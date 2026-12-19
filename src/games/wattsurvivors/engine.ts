@@ -148,7 +148,7 @@ export function mountWattSurvivors(
   let heroHp = 100;
   let heroMaxHp = 100;
   let heroHitFlash = 0;
-  let heroInvulnTimer = 0;
+  let heroInvulnTimer = 3.5;
 
   let orbitPhase = 0;
   let orbAngle = 0;
@@ -166,7 +166,7 @@ export function mountWattSurvivors(
   let survivalTimeSec = 0;
   let simTimeSec = 0;
   let wave = 1;
-  let spawnTimer = 0.4;
+  let spawnTimer = 2.5;
   let nextBossTimeSec = BOSS_INTERVAL_SEC;
   let bossCountSpawned = 0;
   let bossesSlain = 0;
@@ -291,7 +291,7 @@ export function mountWattSurvivors(
     heroMaxHp = 100;
     heroHp = 100;
     heroHitFlash = 0;
-    heroInvulnTimer = 0.8;
+    heroInvulnTimer = 3.5;
 
     orbitPhase = 0;
     orbAngle = 0;
@@ -308,7 +308,7 @@ export function mountWattSurvivors(
 
     survivalTimeSec = 0;
     wave = 1;
-    spawnTimer = 0.25;
+    spawnTimer = 2.5;
     nextBossTimeSec = BOSS_INTERVAL_SEC;
     bossCountSpawned = 0;
     bossesSlain = 0;
