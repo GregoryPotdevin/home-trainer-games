@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { Bluetooth, BluetoothConnected, Play, Settings2, Trophy, Volume2, VolumeX } from 'lucide-react';
+import {
+  Bluetooth,
+  BluetoothConnected,
+  Maximize2,
+  Minimize2,
+  Play,
+  Settings2,
+  Trophy,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useFullscreen } from '../core/fullscreen';
 import { trainerStore } from '../core/trainerStore';
 import type {
   ConnectionState,
@@ -34,6 +45,7 @@ export function GameLauncher({
 }: GameLauncherProps) {
   const isConnected = connectionState === 'connected';
   const [filter, setFilter] = useState<CategoryFilter>('all');
+  const fullscreen = useFullscreen();
 
   const christmasCount = games.filter((g) => CHRISTMAS_IDS.has(g.id)).length;
   const arcadeCount = games.length - christmasCount;
@@ -106,6 +118,18 @@ export function GameLauncher({
             >
               {profile.soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
             </button>
+
+            {fullscreen.supported && (
+              <button
+                type="button"
+                className="btn btn-icon"
+                title={fullscreen.active ? 'Quitter le plein écran' : 'Plein écran'}
+                aria-label={fullscreen.active ? 'Quitter le plein écran' : 'Passer en plein écran'}
+                onClick={fullscreen.toggle}
+              >
+                {fullscreen.active ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+              </button>
+            )}
           </div>
         </div>
       </header>

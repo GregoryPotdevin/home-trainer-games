@@ -4,6 +4,8 @@ import {
   Bluetooth,
   BluetoothConnected,
   Gamepad2,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RotateCcw,
@@ -11,7 +13,9 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { soundEngine } from '../core/audio';
+import { toggleFullscreen, useFullscreen } from '../core/fullscreen';
 import { trainerStore } from '../core/trainerStore';
+import { useScreenWakeLock } from '../core/wakeLock';
 import type {
   ConnectionState,
   GameBridge,
@@ -44,6 +48,8 @@ export function GameViewport({
 
   const [paused, setPaused] = useState(false);
   const [showSimBar, setShowSimBar] = useState(connectionState !== 'connected');
+  const fullscreen = useFullscreen();
+  const wakeLockActive = useScreenWakeLock(true);
 
   useEffect(() => {
     pausedRef.current = paused;
@@ -74,11 +80,14 @@ export function GameViewport({
     mountedRef.current = instance;
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.code === 'Escape') {
         setPaused((p) => !p);
       } else if (e.code === 'KeyR' && pausedRef.current) {
         instance.restart?.();
         setPaused(false);
+      } else if (e.code === 'KeyF') {
+        void toggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -101,7 +110,7 @@ export function GameViewport({
       <div className="game-shell-bar" role="toolbar" aria-label="Contrôles de session">
         <button type="button" className="shell-btn" onClick={onExit} title="Retour au menu">
           <ArrowLeft size={14} />
-          Hub
+          <span className="shell-label">Hub</span>
         </button>
 
         <span className="shell-divider" />
@@ -113,7 +122,7 @@ export function GameViewport({
           title="Pause (Échap)"
         >
           {paused ? <Play size={14} /> : <Pause size={14} />}
-          {paused ? 'Reprendre' : 'Pause'}
+          <span className="shell-label">{paused ? 'Reprendre' : 'Pause'}</span>
         </button>
 
         <button
@@ -124,6 +133,7 @@ export function GameViewport({
             setPaused(false);
           }}
           title="Recommencer"
+          aria-label="Recommencer"
         >
           <RotateCcw size={14} />
         </button>
@@ -133,9 +143,22 @@ export function GameViewport({
           className="shell-btn"
           onClick={() => trainerStore.updateProfile({ soundEnabled: !profile.soundEnabled })}
           title={profile.soundEnabled ? 'Couper le son' : 'Activer le son'}
+          aria-label={profile.soundEnabled ? 'Couper le son' : 'Activer le son'}
         >
           {profile.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
         </button>
+
+        {fullscreen.supported && (
+          <button
+            type="button"
+            className={`shell-btn ${fullscreen.active ? 'active' : ''}`}
+            onClick={fullscreen.toggle}
+            title={fullscreen.active ? 'Quitter le plein écran (F)' : 'Plein écran (F)'}
+            aria-label={fullscreen.active ? 'Quitter le plein écran' : 'Passer en plein écran'}
+          >
+            {fullscreen.active ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+          </button>
+        )}
 
         <span className="shell-divider" />
 
@@ -143,7 +166,11 @@ export function GameViewport({
           type="button"
           className={`shell-btn ${isConnected ? 'active' : ''}`}
           onClick={onOpenTrainerModal}
-          title="Connexion Direto XR-T / Calibration"
+          title={
+            wakeLockActive
+              ? 'Connexion Direto XR-T · Écran maintenu éveillé'
+              : 'Connexion Direto XR-T / Calibration'
+          }
         >
           {isConnected ? <BluetoothConnected size={14} /> : <Bluetooth size={14} />}
           {isConnected ? 'BLE' : 'FTMS'}
@@ -157,7 +184,7 @@ export function GameViewport({
             title="Afficher / masquer le simulateur"
           >
             <Gamepad2 size={14} />
-            Simu
+            <span className="shell-label">Simu</span>
           </button>
         )}
       </div>
@@ -180,8 +207,13 @@ export function GameViewport({
               <p className="modal-section-title">Commandes vélo</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                 <div><strong style={{ color: 'var(--text-primary)' }}>Watts :</strong> {game.meta.controlsSummary.power}</div>
-                <div><strong style={{ color: 'var(--text-primary)' }}>Cadence :</strong> {game.meta.controlsSummary.cadence}</div>
+                <div><strong style={{ color: 'var(--text-primary)' }}>Bonus / Sprint :</strong> {game.meta.controlsSummary.cadence}</div>
                 <div><strong style={{ color: 'var(--text-primary)' }}>Résistance :</strong> {game.meta.controlsSummary.resistance}</div>
+                {wakeLockActive && (
+                  <div style={{ color: '#86efac', fontSize: '0.8rem', marginTop: 2 }}>
+                    ● Écran maintenu éveillé pendant la séance
+                  </div>
+                )}
               </div>
             </div>
 
@@ -189,6 +221,12 @@ export function GameViewport({
               <button type="button" className="btn btn-primary" onClick={() => setPaused(false)}>
                 <Play size={16} /> Reprendre
               </button>
+              {fullscreen.supported && (
+                <button type="button" className="btn" onClick={fullscreen.toggle}>
+                  {fullscreen.active ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                  {fullscreen.active ? 'Quitter le plein écran' : 'Passer en plein écran'}
+                </button>
+              )}
               <button
                 type="button"
                 className="btn"
