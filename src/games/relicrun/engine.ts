@@ -356,7 +356,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     }
   };
 
-  let nextObstacleZ = -60;
+  let nextObstacleZ = -90;
   const kinds: ObstacleKind[] = ['chasm', 'lintel', 'spikes', 'barricade', 'lintel', 'chasm'];
   let kindIdx = 0;
 
@@ -369,7 +369,7 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     <span><b data-k="ftp">0</b>%</span>
     <span>↗ <b data-k="grade">0</b>%</span>
     <span class="rr-sep"></span>
-    <span class="rr-boulder">🪨 <b data-k="bd">12</b>m<span class="rr-bbar"><span class="rr-bfill" data-k="bf"></span></span></span>
+    <span class="rr-boulder"><span data-k="bi">🧭</span> <b data-k="bd">Tuto 30s</b><span class="rr-bbar"><span class="rr-bfill" data-k="bf"></span></span></span>
     <span class="rr-sep"></span>
     <span class="rr-sc"><b data-k="sc">0</b> 🪙</span>
     <span data-k="lives"></span>
@@ -378,10 +378,14 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   <div class="rr-pill rr-action" data-k="act"><div class="rr-action-t" data-k="actt">Cours !</div><div class="rr-cd"><div data-k="cd"></div></div></div>`;
   overlay.appendChild(hud);
   const q = (k: string) => hud.querySelector(`[data-k="${k}"]`) as HTMLElement;
-  const ui = { w: q('w'), ftp: q('ftp'), grade: q('grade'), bd: q('bd'), bf: q('bf'), sc: q('sc'), lives: q('lives'), zone: q('zone'), act: q('act'), actt: q('actt'), cd: q('cd'), vign: q('vign') };
+  const ui = { w: q('w'), ftp: q('ftp'), grade: q('grade'), bi: q('bi'), bd: q('bd'), bf: q('bf'), sc: q('sc'), lives: q('lives'), zone: q('zone'), act: q('act'), actt: q('actt'), cd: q('cd'), vign: q('vign') };
   const toast = createToaster(overlay, 'rr-toast');
 
   // ---------- State ----------
+  const TUTORIAL_DURATION_SEC = 30;
+  let elapsed = 0;
+  let boulderAwake = false;
+  let tutoStep = 0;
   let distance = 0;
   let speed = MIN_RUN_SPEED;
   let boulderDist = BOULDER_START_DIST;
@@ -402,6 +406,10 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
   let over = false;
   let endEl: HTMLDivElement | null = null;
   let hudT = 0;
+  let wakeShake = 0;
+
+  boulder.visible = false;
+  dust.visible = false;
 
   const clearObstacles = () => {
     for (const o of obstacles) scene.remove(o.group);
@@ -412,11 +420,13 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
 
   const reset = () => {
     clearObstacles();
+    elapsed = 0; boulderAwake = false; tutoStep = 0; wakeShake = 0;
+    boulder.visible = false; dust.visible = false;
     distance = 0; speed = MIN_RUN_SPEED; boulderDist = BOULDER_START_DIST; hits = 0; score = 0; coinCount = 0; combo = 0;
     y = 0; vy = 0; jumpCd = 0; sliding = false; lowTime = 0; adrenaline = 0; stumble = 0; over = false;
-    nextObstacleZ = -60; kindIdx = 0;
+    nextObstacleZ = -90; kindIdx = 0;
     endEl?.remove(); endEl = null;
-    toast('🗿 Le temple s’éveille… COURS !', '', 2200);
+    toast('🧭 Tuto 30s · Trouve ton allure !', 'good', 2800);
   };
 
   const fail = (msg: string) => {
@@ -439,14 +449,39 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     overlay.appendChild(endEl);
   };
 
-  toast('🗿 Le temple s’éveille… COURS !', '', 2200);
+  toast('🧭 Tuto 30s · Trouve ton allure !', 'good', 2800);
 
   stage.start((dt, time) => {
     const t = bridge.getTelemetry();
     const ratio = t.ftpRatio;
     slowAvg = slowAvg === 0 ? t.fastPower : damp(slowAvg, t.fastPower, 0.35, dt);
 
-    const zoneInfo = getZoneForDistance(distance);
+    if (!over) {
+      elapsed += dt;
+      if (!boulderAwake) {
+        if (elapsed >= 10 && tutoStep < 1) {
+          tutoStep = 1;
+          toast('⬆ Essaye un SAUT : sprint / pic de watts !', 'good', 2800);
+          obstacles.push(makeObstacle('barricade', -110));
+          spawnCoins(-110, 'barricade');
+        } else if (elapsed >= 20 && tutoStep < 2) {
+          tutoStep = 2;
+          toast('⬇ Essaye une GLISSADE : relâche ≤ 62 % FTP !', 'good', 2800);
+          obstacles.push(makeObstacle('lintel', -110));
+          spawnCoins(-110, 'lintel');
+        } else if (elapsed >= TUTORIAL_DURATION_SEC) {
+          boulderAwake = true;
+          boulderDist = BOULDER_MAX_DIST * 0.72; // Generous starting gap
+          boulder.visible = true;
+          dust.visible = true;
+          wakeShake = 0.8;
+          bridge.audio.playImpact();
+          toast('🪨 Le rocher s’éveille ! COURS !', 'bad', 2800);
+        }
+      }
+    }
+
+    const zoneInfo = getZoneForDistance(boulderAwake ? distance : 0);
 
     // ---- Actions ----
     jumpCd = Math.max(0, jumpCd - dt);
@@ -473,11 +508,12 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     const target = over ? 0 : sliding ? Math.max(MIN_RUN_SPEED, speed * 0.995) : powerSpeed * (stumble > 0 ? 0.6 : 1);
     speed = damp(speed, target, sliding ? 0.6 : 1.8, dt);
     stumble = Math.max(0, stumble - dt);
+    wakeShake = Math.max(0, wakeShake - dt);
     const ds = speed * dt;
     distance += ds;
 
     const boulderSpeed = CRUISE_RUN_SPEED * (0.86 + Math.min(0.14, distance / 9000)) - zoneInfo.grade * 0.18;
-    if (!over) {
+    if (!over && boulderAwake) {
       adrenaline = Math.max(0, adrenaline - dt);
       const rel = (speed - boulderSpeed) * 0.55;
       boulderDist = clamp(boulderDist + (rel > 0 ? Math.min(rel, 2.2) : rel) * dt, 0, BOULDER_MAX_DIST);
@@ -491,6 +527,9 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
         else toast('💥 Le rocher te frôle ! Adrénaline !', 'bad');
       }
       bridge.setGrade(zoneInfo.grade, 0);
+    } else if (!over) {
+      // Flat gentle warm-up during tutorial
+      bridge.setGrade(0, 0);
     }
 
     // ---- Scroll world ----
@@ -509,14 +548,17 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     tex.waterfallMap.offset.y = (tex.waterfallMap.offset.y + dt * 0.9) % 1;
     tex.stoneColor.offset.y = 0;
 
-    // Spawn obstacles
+    // Spawn obstacles (only real hazards once boulder is awake; coins flow during tutorial!)
     nextObstacleZ += ds;
-    if (!over && nextObstacleZ > -130 + 0.001 && nextObstacleZ > -125) {
+    if (!over && boulderAwake && nextObstacleZ > -130 + 0.001 && nextObstacleZ > -125) {
       const kind = kinds[kindIdx % kinds.length];
       kindIdx += Math.random() < 0.3 ? 2 : 1;
       obstacles.push(makeObstacle(kind, -128));
       spawnCoins(-128, Math.random() < 0.6 ? kind : null);
       nextObstacleZ = -128 - rand(OBSTACLE_MIN_GAP, OBSTACLE_MAX_GAP) - Math.max(0, 14 - distance / 120);
+    } else if (!over && !boulderAwake && nextObstacleZ > -100) {
+      spawnCoins(-110, null);
+      nextObstacleZ = -142;
     }
 
     // Move & resolve obstacles
@@ -533,7 +575,11 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
           combo = Math.min(MAX_COMBO, combo + 1);
           score += 50 * combo;
           bridge.audio.playRing(combo);
-          if (combo % 3 === 0) toast(`🔥 Combo x${combo} !`, 'good', 1200);
+          if (!boulderAwake) toast('👍 Nickel ! Tu gères !', 'good', 1500);
+          else if (combo % 3 === 0) toast(`🔥 Combo x${combo} !`, 'good', 1200);
+        } else if (!boulderAwake) {
+          // Practice mode: zero penalty, friendly reminder
+          toast(o.kind === 'lintel' ? '💡 Tuto : relâche ≤ 62 % FTP pour glisser' : '💡 Tuto : un pic de watts pour sauter', '', 2000);
         } else {
           fail(o.kind === 'lintel' ? '🤕 Bam ! Fallait relâcher (glisse)' : o.kind === 'chasm' ? '😵 Rattrapé de justesse au bord !' : '🤕 Aïe ! Fallait sprinter (saut)');
         }
@@ -567,34 +613,35 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
     shadow.scale.setScalar(1 / (1 + y * 0.4));
 
     // ---- Boulder ----
-    const bz = boulderDist + 0.4;
-    boulder.position.set(Math.sin(time * 1.7) * 0.15, BOULDER_RADIUS - 0.1 + Math.abs(Math.sin(time * 6)) * 0.05, bz);
-    boulder.rotation.x -= (boulderSpeed * dt) / BOULDER_RADIUS;
-    // dust kick
-    for (let k = 0; k < 2; k++) {
-      const i3 = dustIdx * 3;
-      dustPos[i3] = rand(-2, 2);
-      dustPos[i3 + 1] = 0.2;
-      dustPos[i3 + 2] = bz + rand(-0.5, 1.5);
-      dustVel[i3] = rand(-1.5, 1.5);
-      dustVel[i3 + 1] = rand(0.6, 2.2);
-      dustVel[i3 + 2] = rand(1, 4);
-      dustIdx = (dustIdx + 1) % DUST;
+    if (boulderAwake) {
+      const bz = boulderDist + 0.4;
+      boulder.position.set(Math.sin(time * 1.7) * 0.15, BOULDER_RADIUS - 0.1 + Math.abs(Math.sin(time * 6)) * 0.05, bz);
+      boulder.rotation.x -= (boulderSpeed * dt) / BOULDER_RADIUS;
+      for (let k = 0; k < 2; k++) {
+        const i3 = dustIdx * 3;
+        dustPos[i3] = rand(-2, 2);
+        dustPos[i3 + 1] = 0.2;
+        dustPos[i3 + 2] = bz + rand(-0.5, 1.5);
+        dustVel[i3] = rand(-1.5, 1.5);
+        dustVel[i3 + 1] = rand(0.6, 2.2);
+        dustVel[i3 + 2] = rand(1, 4);
+        dustIdx = (dustIdx + 1) % DUST;
+      }
+      for (let i = 0; i < DUST; i++) {
+        const i3 = i * 3;
+        dustPos[i3] += dustVel[i3] * dt;
+        dustPos[i3 + 1] += dustVel[i3 + 1] * dt;
+        dustPos[i3 + 2] += (dustVel[i3 + 2] + ds / Math.max(dt, 1e-4) * 0.2) * dt;
+      }
+      dustGeo.getAttribute('position').needsUpdate = true;
     }
-    for (let i = 0; i < DUST; i++) {
-      const i3 = i * 3;
-      dustPos[i3] += dustVel[i3] * dt;
-      dustPos[i3 + 1] += dustVel[i3 + 1] * dt;
-      dustPos[i3 + 2] += (dustVel[i3 + 2] + ds / Math.max(dt, 1e-4) * 0.2) * dt;
-    }
-    dustGeo.getAttribute('position').needsUpdate = true;
 
     // ---- Camera (heroic 3/4 rear, boulder + explorer clearly visible) ----
-    const danger = clamp(1 - boulderDist / 10, 0, 1);
+    const danger = boulderAwake ? clamp(1 - boulderDist / 10, 0, 1) : 0;
     const isPortrait = (camera.aspect || 1) < 1.0;
     camera.position.set((isPortrait ? -3.4 : -5.1) + Math.sin(time * 0.5) * 0.25, (isPortrait ? 4.4 : 3.8) + y * 0.35, (isPortrait ? 12.2 : 8.8) + danger * 1.4);
     camera.lookAt(0.4, 1.25 + y * 0.38, -5.8);
-    if (stumble > 0) camera.position.x += Math.sin(time * 60) * 0.08 * stumble;
+    if (stumble > 0 || wakeShake > 0) camera.position.x += Math.sin(time * 60) * 0.1 * Math.max(stumble, wakeShake);
 
     // Zone ambience
     fog.color.lerp(new THREE.Color(zoneInfo.zone.fogColor), dt * 0.5);
@@ -608,11 +655,21 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
       ui.w.textContent = String(Math.round(t.fastPower));
       ui.ftp.textContent = String(Math.round(ratio * 100));
       ui.grade.textContent = (zoneInfo.grade >= 0 ? '+' : '') + zoneInfo.grade.toFixed(0);
-      ui.bd.textContent = boulderDist.toFixed(0);
-      ui.bf.style.width = `${clamp((boulderDist / BOULDER_MAX_DIST) * 100, 0, 100)}%`;
+      if (!boulderAwake) {
+        const remain = Math.max(0, Math.ceil(TUTORIAL_DURATION_SEC - elapsed));
+        ui.bi.textContent = '🧭';
+        ui.bd.textContent = `Tuto ${remain}s`;
+        ui.bf.style.width = `${clamp((elapsed / TUTORIAL_DURATION_SEC) * 100, 0, 100)}%`;
+        ui.bf.style.background = 'linear-gradient(90deg,#38bdf8,#5fe38a)';
+      } else {
+        ui.bi.textContent = '🪨';
+        ui.bd.textContent = `${boulderDist.toFixed(0)}m`;
+        ui.bf.style.width = `${clamp((boulderDist / BOULDER_MAX_DIST) * 100, 0, 100)}%`;
+        ui.bf.style.background = 'linear-gradient(90deg,#ff3b3b,#ff9a3b 40%,#ffe066 70%,#5fe38a)';
+      }
       ui.sc.textContent = coinCount.toLocaleString('fr-FR');
       ui.lives.textContent = '❤️'.repeat(MAX_BOULDER_HITS - hits) + '🖤'.repeat(hits) + (combo > 1 ? ` ×${combo}` : '');
-      ui.zone.textContent = zoneInfo.zone.name;
+      ui.zone.textContent = boulderAwake ? zoneInfo.zone.name : 'Échauffement';
       ui.vign.style.boxShadow = `inset 0 0 160px rgba(255,40,0,${(danger * 0.55).toFixed(2)})`;
       if (nearest && -nearest.z < OBSTACLE_TELEGRAPH_DIST) {
         const tta = -nearest.z / Math.max(speed, 1);
@@ -623,6 +680,15 @@ export function mountRelicRun(container: HTMLElement, bridge: GameBridge): Mount
           ? now ? '⬆ SPRINT ! SAUTE !' : `⬆ Saut dans ${(-nearest.z).toFixed(0)} m`
           : now ? '⬇ RELÂCHE ! GLISSE !' : `⬇ Glissade dans ${(-nearest.z).toFixed(0)} m`;
         ui.cd.style.width = `${clamp((1 - -nearest.z / OBSTACLE_TELEGRAPH_DIST) * 100, 0, 100)}%`;
+      } else if (!boulderAwake) {
+        ui.act.className = 'rr-pill rr-action';
+        ui.actt.textContent =
+          tutoStep === 0
+            ? '🧭 Tuto : cale ton allure (65–85 %)'
+            : tutoStep === 1
+              ? '⬆ Tuto : essaye un saut (pic de W)'
+              : '⬇ Tuto : glisse (≤ 62 % FTP)';
+        ui.cd.style.width = '0%';
       } else {
         ui.act.className = 'rr-pill rr-action';
         ui.actt.textContent = sliding ? '⬇ Glissade…' : y > 0 ? '⬆ En l’air !' : '🏃 Cours !';
