@@ -355,58 +355,61 @@ export function createExplorer(): ExplorerSystem {
 
       root.position.set(0, yHeight, 0);
 
-      // Whole-body pitch & athletic bounce
-      const targetBodyPitch = sliding ? -1.18 : inAir ? -0.18 : -0.16 - speed * 0.005;
+      // Whole-body pitch & athletic bounce (torso points +Y: negative X leans forward toward -Z, positive leans back)
+      const targetBodyPitch = sliding ? 1.08 : inAir ? -0.18 : -0.16 - speed * 0.005;
       bodyPivot.rotation.x = damp(bodyPivot.rotation.x, targetBodyPitch, 11, dt);
-      bodyPivot.rotation.y = damp(bodyPivot.rotation.y, sliding ? 0.3 : inAir ? 0.12 : sw * 0.12, 10, dt);
+      bodyPivot.rotation.y = damp(bodyPivot.rotation.y, sliding ? 0.28 : inAir ? 0.1 : sw * 0.12, 10, dt);
       bodyPivot.rotation.z = damp(bodyPivot.rotation.z, stumble > 0 ? Math.sin(time * 36) * 0.16 : cw * 0.045, 10, dt);
 
       const bob = inAir || sliding ? 0 : Math.abs(cw) * 0.085;
-      bodyPivot.position.y = damp(bodyPivot.position.y, sliding ? 0.36 : 0.96, 12, dt) + bob;
+      bodyPivot.position.y = damp(bodyPivot.position.y, sliding ? 0.34 : 0.96, 12, dt) + bob;
 
       // Subtle counter-twist on torso for natural athletic sprint
-      torsoPivot.rotation.y = damp(torsoPivot.rotation.y, sliding ? -0.25 : inAir ? -0.1 : -sw * 0.18, 10, dt);
-      headGroup.rotation.x = damp(headGroup.rotation.x, sliding ? 0.55 : 0.14, 10, dt);
+      torsoPivot.rotation.y = damp(torsoPivot.rotation.y, sliding ? -0.22 : inAir ? -0.1 : -sw * 0.18, 10, dt);
+      headGroup.rotation.x = damp(headGroup.rotation.x, sliding ? -0.78 : 0.14, 10, dt);
 
-      // Articulated legs with genuine knee flexion!
+      // Right-hand rule for limbs hanging along -Y while facing -Z:
+      //   rotation.x > 0 -> swings limb FORWARD (-Z)
+      //   rotation.x < 0 -> swings limb BACKWARD (+Z)
+      // Therefore: KNEES always <= 0 (bend back), ELBOWS always >= 0 (bend forward)!
       if (inAir) {
         // Heroic tucked leap
-        legL.hip.rotation.x = -1.05;
-        legL.knee.rotation.x = 1.15;
-        legR.hip.rotation.x = 0.55;
-        legR.knee.rotation.x = 0.72;
-        armL.shoulder.rotation.x = -2.15;
-        armL.shoulder.rotation.z = -0.3;
-        armL.elbow.rotation.x = -0.8;
-        armR.shoulder.rotation.x = -0.6;
-        armR.shoulder.rotation.z = 0.4;
-        armR.elbow.rotation.x = -1.1;
-      } else if (sliding) {
-        // Classic low baseball slide
-        legL.hip.rotation.x = -0.35;
-        legL.knee.rotation.x = 0.15;
+        legL.hip.rotation.x = 1.05;
+        legL.knee.rotation.x = -1.1;
         legR.hip.rotation.x = -0.55;
-        legR.knee.rotation.x = 1.25;
-        armL.shoulder.rotation.x = 0.3;
-        armL.shoulder.rotation.z = -0.45;
-        armL.elbow.rotation.x = -0.7;
-        armR.shoulder.rotation.x = -0.35;
-        armR.shoulder.rotation.z = 0.55;
-        armR.elbow.rotation.x = -0.9;
+        legR.knee.rotation.x = -0.75;
+        armL.shoulder.rotation.x = 1.85;
+        armL.shoulder.rotation.z = -0.26;
+        armL.elbow.rotation.x = 0.72;
+        armR.shoulder.rotation.x = -0.6;
+        armR.shoulder.rotation.z = 0.34;
+        armR.elbow.rotation.x = 1.08;
+      } else if (sliding) {
+        // Classic low baseball slide (feet forward under lintel, torso leaning back)
+        legL.hip.rotation.x = 0.25;
+        legL.knee.rotation.x = -0.14;
+        legR.hip.rotation.x = 0.65;
+        legR.knee.rotation.x = -1.25;
+        armL.shoulder.rotation.x = -0.45;
+        armL.shoulder.rotation.z = -0.42;
+        armL.elbow.rotation.x = 0.75;
+        armR.shoulder.rotation.x = 0.35;
+        armR.shoulder.rotation.z = 0.5;
+        armR.elbow.rotation.x = 0.9;
       } else {
-        // Energetic forward sprint cycle with snappy rear heel kick
-        const stride = sw * 0.92;
+        // Energetic forward sprint cycle with anatomically accurate knee/elbow flexion
+        const stride = sw * 0.9;
         legL.hip.rotation.x = stride;
         legR.hip.rotation.x = -stride;
-        legL.knee.rotation.x = Math.max(0.08, (-cw + 0.55) * 0.85 * (sw < 0.2 ? 1.15 : 0.55));
-        legR.knee.rotation.x = Math.max(0.08, (cw + 0.55) * 0.85 * (sw > -0.2 ? 1.15 : 0.55));
+        legL.knee.rotation.x = -(0.12 + Math.max(0, cw) * 0.95 + Math.max(0, -sw) * 0.35);
+        legR.knee.rotation.x = -(0.12 + Math.max(0, -cw) * 0.95 + Math.max(0, sw) * 0.35);
 
-        armL.shoulder.rotation.x = -stride * 0.95;
-        armR.shoulder.rotation.x = stride * 0.95;
+        armL.shoulder.rotation.x = -stride * 0.92;
+        armR.shoulder.rotation.x = stride * 0.92;
         armL.shoulder.rotation.z = -0.14;
         armR.shoulder.rotation.z = 0.14;
-        armL.elbow.rotation.x = -1.25 - Math.max(0, -sw) * 0.45;
-        armR.elbow.rotation.x = -1.25 - Math.max(0, sw) * 0.45;
+        armL.elbow.rotation.x = 1.2 + Math.max(0, -sw) * 0.45;
+        armR.elbow.rotation.x = 1.2 + Math.max(0, sw) * 0.45;
       }
 
       // Billowing crimson scarf physics!
