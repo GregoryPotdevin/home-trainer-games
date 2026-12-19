@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Bluetooth, BluetoothConnected, Play, Settings2, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { trainerStore } from '../core/trainerStore';
 import type {
@@ -8,6 +9,10 @@ import type {
   RiderProfile,
   TelemetrySnapshot,
 } from '../core/types';
+
+type CategoryFilter = 'all' | 'arcade' | 'christmas';
+
+const CHRISTMAS_IDS: ReadonlySet<GameId> = new Set(['etoilenoel', 'bouleaneige', 'santarush']);
 
 interface GameLauncherProps {
   games: GameMeta[];
@@ -28,6 +33,16 @@ export function GameLauncher({
   onOpenTrainerModal,
 }: GameLauncherProps) {
   const isConnected = connectionState === 'connected';
+  const [filter, setFilter] = useState<CategoryFilter>('all');
+
+  const christmasCount = games.filter((g) => CHRISTMAS_IDS.has(g.id)).length;
+  const arcadeCount = games.length - christmasCount;
+  const visibleGames =
+    filter === 'christmas'
+      ? games.filter((g) => CHRISTMAS_IDS.has(g.id))
+      : filter === 'arcade'
+        ? games.filter((g) => !CHRISTMAS_IDS.has(g.id))
+        : games;
 
   return (
     <div className="hub-page">
@@ -64,7 +79,12 @@ export function GameLauncher({
               onClick={onOpenTrainerModal}
             >
               {isConnected ? <BluetoothConnected size={16} /> : <Bluetooth size={16} />}
-              {isConnected ? telemetry.deviceName || 'Direto XR-T' : 'Connecter Direto XR-T'}
+              <span className="connect-label-full">
+                {isConnected ? telemetry.deviceName || 'Direto XR-T' : 'Connecter Direto XR-T'}
+              </span>
+              <span className="connect-label-short">
+                {isConnected ? 'OK' : 'FTMS'}
+              </span>
             </button>
 
             <button
@@ -107,8 +127,32 @@ export function GameLauncher({
           </div>
         </section>
 
+        <nav className="filter-row" aria-label="Filtrer les jeux">
+          <button
+            type="button"
+            className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
+            onClick={() => setFilter('all')}
+          >
+            Tous ({games.length})
+          </button>
+          <button
+            type="button"
+            className={`filter-chip ${filter === 'arcade' ? 'active' : ''}`}
+            onClick={() => setFilter('arcade')}
+          >
+            ⚡ Arcade ({arcadeCount})
+          </button>
+          <button
+            type="button"
+            className={`filter-chip ${filter === 'christmas' ? 'active' : ''}`}
+            onClick={() => setFilter('christmas')}
+          >
+            🎄 Noël ({christmasCount})
+          </button>
+        </nav>
+
         <section className="games-grid" aria-label="Jeux disponibles">
-          {games.map((game) => {
+          {visibleGames.map((game) => {
             const record = records[game.id];
             return (
               <article key={game.id} className="game-card">
@@ -160,10 +204,10 @@ export function GameLauncher({
                     <button
                       type="button"
                       id={`btn-play-${game.id}`}
-                      className="btn btn-primary"
+                      className="btn btn-primary btn-play"
                       onClick={() => onLaunchGame(game.id)}
                     >
-                      <Play size={15} fill="currentColor" />
+                      <Play size={14} fill="currentColor" />
                       Jouer
                     </button>
                   </div>
