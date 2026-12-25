@@ -39,7 +39,7 @@ vec3 maree(vec3 p, float force){
 export const GLSL_SOL = /* glsl */ `
 uniform vec3 uTrou; uniform float uR; uniform float uSillage; uniform float uDefile; uniform float uTemps;
 varying vec3 vMonde;
-float hS(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float hS(vec2 p){ p = mod(p, 289.0); return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float nS(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hS(i), hS(i+vec2(1,0)), f.x), mix(hS(i+vec2(0,1)), hS(i+vec2(1,1)), f.x), f.y); }
 float calciner(inout vec3 c){
