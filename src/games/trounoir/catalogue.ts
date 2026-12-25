@@ -32,7 +32,7 @@ export const MENUS: Menu[] = [
       { id: 'pot', nom: 'Un pot de fleurs', masse: 2, taille: 1.1, mots: ['Avec la fleur. On n’est pas des sauvages.', 'Terre cuite, puis recuite.'] },
       { id: 'arrosoir', nom: 'Un arrosoir', masse: 3, taille: 1.2, mots: ['Hydratation : validée.', 'Le bec est passé en dernier.'] },
       { id: 'ballon', nom: 'Un ballon perdu', masse: 0.45, taille: 0.9, mots: ['Le voisin ne le rendra jamais non plus.', 'But.'] },
-      { id: 'nain', nom: 'Un nain de jardin', masse: 12, taille: 1.5, mots: ['Il souriait encore.', 'Il vous regardait depuis 1987.'] },
+      { id: 'nain', nom: 'Un nain de jardin', masse: 12, taille: 1.5, mots: ['Il souriait encore.', 'Il te regardait depuis 1987.'] },
       { id: 'brouette', nom: 'Une brouette', masse: 18, taille: 1.7, mots: ['La roue a tourné.', 'Livrée avec son grincement.'] },
       { id: 'chaise', nom: 'Une chaise longue', masse: 9, taille: 1.6, mots: ['Repliée du premier coup. Exploit.', 'Fin des vacances.'] },
     ],
@@ -46,19 +46,19 @@ export const MENUS: Menu[] = [
   {
     bouchees: [
       { id: 'poubelle', nom: 'Une poubelle', masse: 110, taille: 1.1, mots: ['Le tri est fait.', 'Jour de collecte avancé.'] },
-      { id: 'trottinette', nom: 'Une trottinette', masse: 140, taille: 1.1, mots: ['Garée n’importe où. Plus maintenant.', 'La mairie vous remercie.'] },
-      { id: 'velo', nom: 'Un vélo', masse: 150, taille: 1.3, mots: ['Un petit pincement au cœur, quand même.', 'Cannibalisme ? Vous pédalez, je vous rappelle.'] },
-      { id: 'boite', nom: 'Une boîte aux lettres', masse: 180, taille: 1.2, mots: ['Vos factures sont réglées.', 'Accusé de réception impossible.'] },
+      { id: 'trottinette', nom: 'Une trottinette', masse: 140, taille: 1.1, mots: ['Garée n’importe où. Plus maintenant.', 'La mairie te remercie.'] },
+      { id: 'velo', nom: 'Un vélo', masse: 150, taille: 1.3, mots: ['Un petit pincement au cœur, quand même.', 'Cannibalisme ? Tu pédales, je te rappelle.'] },
+      { id: 'boite', nom: 'Une boîte aux lettres', masse: 180, taille: 1.2, mots: ['Tes factures sont réglées.', 'Accusé de réception impossible.'] },
       { id: 'lampadaire', nom: 'Un lampadaire', masse: 400, taille: 2.8, mots: ['Spaghetti lumineux.', 'La lumière n’en sort pas. C’est le principe.'] },
       { id: 'scooter', nom: 'Un scooter', masse: 300, taille: 1.3, mots: ['Pot percé, trou noir ému.', 'La pizza est arrivée.'] },
       { id: 'voiture', nom: 'Une voiture', masse: 1400, taille: 2.2, mots: ['Garée en double file. Justice.', 'Contrôle technique : refusé.', 'Le GPS dit : « recalcul ».'] },
       { id: 'taxi', nom: 'Un taxi', masse: 1700, taille: 2.2, mots: ['Le compteur tourne encore.', 'Course terminée. Très terminée.'] },
       { id: 'arbre', nom: 'Un platane', masse: 6000, taille: 2.8, mots: ['Cinq fruits et légumes par jour.', 'Les pigeons ont déménagé à temps.'] },
-      { id: 'camionnette', nom: 'Une camionnette', masse: 3000, taille: 2.5, mots: ['Votre colis a été remis à un voisin.', 'Livraison express.'] },
+      { id: 'camionnette', nom: 'Une camionnette', masse: 3000, taille: 2.5, mots: ['Ton colis a été remis à un voisin.', 'Livraison express.'] },
       { id: 'maison', nom: 'Un pavillon', masse: 1.2e5, taille: 3.2, mots: ['Beau volume. Vue imprenable, puis prise.', 'L’agence dit « à rafraîchir ».'] },
     ],
     morceaux: [
-      { id: 'bus', nom: 'Le bus 42', masse: 1.4e4, taille: 4, defi: 'Terminus. Il freine des quatre essieux.', mots: ['Vide, rassurez-vous. Il est toujours vide.', 'Pour une fois, il est passé.'] },
+      { id: 'bus', nom: 'Le bus 42', masse: 1.4e4, taille: 4, defi: 'Terminus. Il freine des quatre essieux.', mots: ['Vide, rassure-toi. Il est toujours vide.', 'Pour une fois, il est passé.'] },
       { id: 'grue', nom: 'La grue de chantier', masse: 1e5, taille: 5, defi: 'Elle est là depuis six ans. Elle refuse de partir.', mots: ['Les travaux sont finis.', 'Al dente.'] },
       { id: 'eglise', nom: 'L’église du quartier', masse: 9e5, taille: 5, defi: 'Fondations du XIIe siècle. Ça tient.', mots: ['Les cloches ont sonné à l’envers.', 'Un miracle, dans le mauvais sens.'] },
     ],
@@ -67,10 +67,10 @@ export const MENUS: Menu[] = [
   {
     bouchees: [
       { id: 'immeuble', nom: 'Un immeuble', masse: 8e6, taille: 2.6, mots: ['La fête du quatrième est terminée.', 'Ascenseur en panne, puis en chute.'] },
-      { id: 'station', nom: 'Une station-service', masse: 2e6, taille: 1.8, mots: ['Le plein, s’il vous plaît.', 'Petit reflux inflammable.'] },
+      { id: 'station', nom: 'Une station-service', masse: 2e6, taille: 1.8, mots: ['Le plein, s’il te plaît.', 'Petit reflux inflammable.'] },
       { id: 'metro', nom: 'Une rame de métro', masse: 3e6, taille: 2.8, mots: ['Trafic perturbé sur l’ensemble de la ligne.', 'Attention à la marche.'] },
       { id: 'grandroue', nom: 'La grande roue', masse: 5e6, taille: 3, mots: ['Un dernier tour gratuit.', 'La barbe à papa est restée collée.'] },
-      { id: 'supermarche', nom: 'Un hypermarché', masse: 6e7, taille: 2.6, mots: ['Deux planètes achetées, la troisième offerte.', 'Vous aviez la carte de fidélité ?'] },
+      { id: 'supermarche', nom: 'Un hypermarché', masse: 6e7, taille: 2.6, mots: ['Deux planètes achetées, la troisième offerte.', 'Tu avais la carte de fidélité ?'] },
       { id: 'bureaux', nom: 'Une tour de bureaux', masse: 2e8, taille: 3.4, mots: ['La réunion aurait pu être un mail.', 'Tous les tableurs en un seul point.'] },
       { id: 'usine', nom: 'Une usine à crêpes', masse: 1e8, taille: 2.6, mots: ['Chaleur, beurre, singularité.', 'Enfin un vrai repas.'] },
       { id: 'stade', nom: 'Un stade', masse: 5e8, taille: 3.2, mots: ['Prolongations annulées.', 'La ola n’est jamais revenue.'] },
@@ -107,19 +107,19 @@ export const MENUS: Menu[] = [
   {
     bouchees: [
       { id: 'satellite', nom: 'Tous les satellites', masse: 1.2e19, taille: 1.6, haut: 1.5, mots: ['Plus de réseau.', 'La météo de demain : aucune.'] },
-      { id: 'asteroide', nom: 'Un astéroïde', masse: 3e19, taille: 1.7, haut: 1, mots: ['Le caillou du début, en plus ambitieux.', 'Les dinosaures auraient aimé vous connaître avant.'] },
+      { id: 'asteroide', nom: 'Un astéroïde', masse: 3e19, taille: 1.7, haut: 1, mots: ['Le caillou du début, en plus ambitieux.', 'Les dinosaures auraient aimé te connaître avant.'] },
       { id: 'stationspatiale', nom: 'La station spatiale', masse: 2e19, taille: 2.4, haut: 2, mots: ['Loyer : 0 €. Charges : infinies.', 'Équipage rentré hier. Ouf.'] },
-      { id: 'comete', nom: 'Une comète', masse: 6e19, taille: 1.6, haut: 2, mots: ['Un glaçon avec de l’ambition.', 'Faites un vœu. Trop tard.'] },
-      { id: 'vesta', nom: 'Vesta', masse: 2.6e20, taille: 1.9, haut: 1, mots: ['Patatoïde. Prononcez-le, c’est agréable.', 'Une pomme de terre sidérale.'] },
+      { id: 'comete', nom: 'Une comète', masse: 6e19, taille: 1.6, haut: 2, mots: ['Un glaçon avec de l’ambition.', 'Fais un vœu. Trop tard.'] },
+      { id: 'vesta', nom: 'Vesta', masse: 2.6e20, taille: 1.9, haut: 1, mots: ['Patatoïde. Prononce-le, c’est agréable.', 'Une pomme de terre sidérale.'] },
       { id: 'ceres', nom: 'Cérès', masse: 9.4e20, taille: 2, haut: 1.4, mots: ['Planète naine, entrée de saison.', 'Bonne source de calcium cosmique.'] },
       { id: 'pluton', nom: 'Pluton', masse: 1.3e22, taille: 2.1, haut: 1.2, mots: ['Déclassée en 2006, digérée aujourd’hui.', 'Elle avait un cœur. Vraiment.'] },
       { id: 'mercure', nom: 'Mercure', masse: 3.3e23, taille: 2.3, haut: 1.2, mots: ['Rétrograde ? Définitivement.', 'Les astrologues cherchent un coupable.'] },
       { id: 'mars', nom: 'Mars', masse: 6.4e23, taille: 2.6, haut: 1.4, mots: ['Et ça repart. Non.', 'Quelques robots en croûtons.'] },
-      { id: 'venus', nom: 'Vénus', masse: 4.9e24, taille: 2.9, haut: 1.5, mots: ['460 °C à cœur. Soufflez avant.', 'Très acide, finale persistante.'] },
+      { id: 'venus', nom: 'Vénus', masse: 4.9e24, taille: 2.9, haut: 1.5, mots: ['460 °C à cœur. Souffle avant.', 'Très acide, finale persistante.'] },
     ],
     morceaux: [
       { id: 'lune', nom: 'La Lune', masse: 7.35e22, taille: 4.4, haut: 3, defi: 'Elle tourne là depuis quatre milliards d’années, elle a ses habitudes.', mots: ['Ce n’était pas du fromage. Déception.', 'Marée basse, partout, pour toujours.'] },
-      { id: 'terre', nom: 'La Terre', masse: 5.97e24, taille: 5, haut: 2.6, defi: 'Ne pensez pas à l’endroit où vous avez garé votre vélo.', mots: ['Votre salon reste, par convention, intact.', 'Bleue comme une orange, moelleuse aussi.'] },
+      { id: 'terre', nom: 'La Terre', masse: 5.97e24, taille: 5, haut: 2.6, defi: 'Ne pense pas à l’endroit où tu as garé ton vélo.', mots: ['Ton salon reste, par convention, intact.', 'Bleue comme une orange, moelleuse aussi.'] },
     ],
   },
   // ----------------------------------------------------------------- Système solaire
@@ -128,7 +128,7 @@ export const MENUS: Menu[] = [
       { id: 'ceinture', nom: 'La ceinture d’astéroïdes', masse: 1.1e25, taille: 2.4, haut: 1, mots: ['Des céréales au petit-déjeuner.', 'Un cran de plus à la ceinture.'] },
       { id: 'uranus', nom: 'Uranus', masse: 8.7e25, taille: 2.7, haut: 1.4, mots: ['On ne fera pas la blague.', 'Elle roulait sur le côté. Pratique à gober.'] },
       { id: 'neptune', nom: 'Neptune', masse: 1e26, taille: 2.7, haut: 1.4, mots: ['Vents à 2 000 km/h : elle soufflait sur sa propre soupe.', 'Bleu profond, fraîcheur garantie.'] },
-      { id: 'saturne', nom: 'Saturne', masse: 5.7e26, taille: 3.8, haut: 1.6, mots: ['Les anneaux d’abord, comme des chips.', 'Elle flotterait dans une baignoire. Pas dans vous.'] },
+      { id: 'saturne', nom: 'Saturne', masse: 5.7e26, taille: 3.8, haut: 1.6, mots: ['Les anneaux d’abord, comme des chips.', 'Elle flotterait dans une baignoire. Pas dans toi.'] },
       { id: 'jupiter', nom: 'Jupiter', masse: 1.9e27, taille: 3.5, haut: 1.6, mots: ['La grande tache rouge est partie au lavage.', 'Quatre-vingt-quinze lunes en apéritif.'] },
       { id: 'nainebrune', nom: 'Une naine brune', masse: 8e28, taille: 2.8, haut: 1.4, mots: ['Une étoile qui n’a pas eu le bac.', 'Tiède. Dommage.'] },
       { id: 'nainerouge', nom: 'Une naine rouge', masse: 4e29, taille: 2.8, haut: 1.4, mots: ['Elle devait durer mille milliards d’années.', 'Petit piment.'] },
@@ -143,13 +143,13 @@ export const MENUS: Menu[] = [
   // ----------------------------------------------------------------- Galaxie
   {
     bouchees: [
-      { id: 'pulsar', nom: 'Un pulsar', masse: 4e31, taille: 2.4, haut: 1.4, mots: ['Il bat la mesure : 700 tours par minute. Essayez.', 'Le métronome s’est arrêté.'] },
+      { id: 'pulsar', nom: 'Un pulsar', masse: 4e31, taille: 2.4, haut: 1.4, mots: ['Il bat la mesure : 700 tours par minute. Essaie.', 'Le métronome s’est arrêté.'] },
       { id: 'etoilesdoubles', nom: 'Deux étoiles amoureuses', masse: 9e31, taille: 2.6, haut: 1.4, mots: ['Ensemble jusqu’au bout.', 'Un dîner en tête à tête, vu de la fourchette.'] },
       { id: 'amasouvert', nom: 'Un amas d’étoiles', masse: 2e33, taille: 3, haut: 1.4, mots: ['Une poignée de paillettes.', 'Les Pléiades étaient six, ou sept. Zéro.'] },
       { id: 'nebuleuse', nom: 'Une nébuleuse', masse: 6e34, taille: 3.6, haut: 1.4, mots: ['Barbe à papa, dix années-lumière.', 'Une maternité d’étoiles. Oups.'] },
       { id: 'amasglobulaire', nom: 'Un amas globulaire', masse: 1e36, taille: 3, haut: 1.4, mots: ['Un chou-fleur d’un million de soleils.', 'Ça pétille.'] },
-      { id: 'supernova', nom: 'Une supernova', masse: 3e35, taille: 3.4, haut: 1.4, mots: ['Pop.', 'Elle voulait partir en beauté. Partie en vous.'] },
-      { id: 'bras', nom: 'Un bras spiral', masse: 6e40, taille: 4, haut: 1.4, mots: ['On vous donne la main, vous prenez le bras.', 'Coupé en rondelles de mille années-lumière.'] },
+      { id: 'supernova', nom: 'Une supernova', masse: 3e35, taille: 3.4, haut: 1.4, mots: ['Pop.', 'Elle voulait partir en beauté. Partie en toi.'] },
+      { id: 'bras', nom: 'Un bras spiral', masse: 6e40, taille: 4, haut: 1.4, mots: ['On te donne la main, tu prends le bras.', 'Coupé en rondelles de mille années-lumière.'] },
       { id: 'galaxienaine', nom: 'Une galaxie naine', masse: 4e39, taille: 3.2, haut: 1.4, mots: ['Un amuse-bouche.', 'Petite, mais trois milliards d’étoiles.'] },
     ],
     morceaux: [
@@ -164,14 +164,14 @@ export const MENUS: Menu[] = [
       { id: 'elliptique', nom: 'Une galaxie elliptique', masse: 2e43, taille: 3, haut: 1.4, mots: ['Vieille, ronde, calme. Une compote.', 'Sans arêtes.'] },
       { id: 'quasar', nom: 'Un quasar', masse: 8e43, taille: 3.4, haut: 1.4, mots: ['Ébloui, mais rassasié.', 'La lumière la plus chère de l’univers. Éteinte.'] },
       { id: 'amasgalaxies', nom: 'Un amas de galaxies', masse: 2e45, taille: 3.8, haut: 1.4, mots: ['Un sachet de mille galaxies. Il n’en reste jamais.', 'Assortiment.'] },
-      { id: 'matierenoire', nom: 'De la matière noire', masse: 6e46, taille: 3.4, haut: 1.4, mots: ['Personne ne sait ce que c’est. Vous, oui. Poulet.', 'Invisible, mais bourrative.'] },
+      { id: 'matierenoire', nom: 'De la matière noire', masse: 6e46, taille: 3.4, haut: 1.4, mots: ['Personne ne sait ce que c’est. Toi, si. Poulet.', 'Invisible, mais bourrative.'] },
       { id: 'superamas', nom: 'Un superamas', masse: 3e47, taille: 4, haut: 1.4, mots: ['Il était super.', 'Cent mille galaxies et une petite faim.'] },
       { id: 'filament', nom: 'Un filament cosmique', masse: 4e49, taille: 4.4, haut: 1.4, mots: ['Le plus long spaghetti qui existe.', 'Aspiré dans un bruit très impoli.'] },
       { id: 'vide', nom: 'Un grand vide', masse: 2e50, taille: 3.4, haut: 1.4, mots: ['Ça ne compte pas, c’est du vide.', 'Zéro calorie sur trois cents millions d’années-lumière.'] },
     ],
     morceaux: [
-      { id: 'attracteur', nom: 'Le Grand Attracteur', masse: 1e47, taille: 6, haut: 2.6, defi: 'Il attire tout le monde. Sauf que vous aussi.', mots: ['Il s’est fait attirer.', 'Une question d’attitude.'] },
-      { id: 'mur', nom: 'Le Grand Mur', masse: 4e52, taille: 7, haut: 2.6, defi: 'Un milliard d’années-lumière de galaxies en rang.', mots: ['Tout mur finit par tomber.', 'Vous l’avez mangé. Le mur.'] },
+      { id: 'attracteur', nom: 'Le Grand Attracteur', masse: 1e47, taille: 6, haut: 2.6, defi: 'Il attire tout le monde. Comme toi.', mots: ['Il s’est fait attirer.', 'Une question d’attitude.'] },
+      { id: 'mur', nom: 'Le Grand Mur', masse: 4e52, taille: 7, haut: 2.6, defi: 'Un milliard d’années-lumière de galaxies en rang.', mots: ['Tout mur finit par tomber.', 'Tu l’as mangé. Le mur.'] },
     ],
   },
 ];
@@ -180,13 +180,13 @@ export const MENUS: Menu[] = [
 export const MOTS_DIGESTION = [
   'Digestion en cours. Ne pas incliner le trou noir.',
   'Petit rot gravitationnel. Pardon.',
-  'Récupérez : il mastique.',
+  'Récupère : il mastique.',
   'Le disque fait la vaisselle.',
-  'Respirez. Lui, il n’en a pas besoin.',
+  'Respire. Lui, il n’en a pas besoin.',
 ];
 
 export const MOTS_ARRET = [
   'Il attend. Il n’est pas pressé, le temps ne passe pas chez lui.',
   'Rien n’est perdu. Tout est compacté.',
-  'Buvez un coup. Lui, il boit des lacs.',
+  'Bois un coup. Lui, il boit des lacs.',
 ];
