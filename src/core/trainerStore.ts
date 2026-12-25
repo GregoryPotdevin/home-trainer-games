@@ -322,6 +322,18 @@ class TrainerStore {
           if (typeof data.heartRate === 'number') this.bleHeartRate = data.heartRate;
         },
         onDisconnect: () => {
+          // Coupure subie : zéro watt, jamais de watts simulés à la place du cycliste
+          if (this.connectionState === 'connected') {
+            this.simTargetPower = 0;
+            this.simCurrentPower = 0;
+            this.powerHistory = [];
+            this.blePower = 0;
+            this.bleCadence = 0;
+            this.statusMessage = 'Connexion au home trainer perdue';
+            this.connectionState = 'disconnected';
+            this.emit();
+            return;
+          }
           this.connectionState = 'disconnected';
           this.statusMessage = 'Home trainer déconnecté — bascule en mode simulation';
           this.emit();

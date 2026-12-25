@@ -48,7 +48,11 @@ export function GameViewport({
   const pausedRef = useRef(false);
   const waitingRef = useRef(false);
 
+  const drivesEffort = FEATURED_IDS.has(game.meta.id);
+
   const shouldWaitForPedal = (conn: ConnectionState) => {
+    // Les grands jeux gèrent eux-mêmes l'attente du premier coup de pédale
+    if (drivesEffort) return false;
     const tel = trainerStore.getTelemetry();
     const activeWatts = Math.max(tel.rawPower, tel.fastPower);
     if (activeWatts >= 15 || tel.isPedaling) return false;
@@ -59,6 +63,22 @@ export function GameViewport({
   const [waitingForPedal, setWaitingForPedal] = useState(() => shouldWaitForPedal(connectionState));
   const [liveWatts, setLiveWatts] = useState(() => Math.round(trainerStore.getTelemetry().rawPower));
   const [showSimBar, setShowSimBar] = useState(connectionState !== 'connected');
+  const [linkLost, setLinkLost] = useState(false);
+  const [prevConnection, setPrevConnection] = useState(connectionState);
+  if (prevConnection !== connectionState) {
+    setPrevConnection(connectionState);
+    if (connectionState === 'connected') {
+      setShowSimBar(false);
+      if (linkLost) {
+        setLinkLost(false);
+        setPaused(false);
+        setWaitingForPedal(shouldWaitForPedal(connectionState));
+      }
+    } else if (prevConnection === 'connected') {
+      setLinkLost(true);
+      setPaused(true);
+    }
+  }
   const fullscreen = useFullscreen();
   const wakeLockActive = useScreenWakeLock(true);
 
@@ -82,12 +102,6 @@ export function GameViewport({
       }
     });
   }, [waitingForPedal]);
-
-  useEffect(() => {
-    if (connectionState === 'connected') {
-      setShowSimBar(false);
-    }
-  }, [connectionState]);
 
   useEffect(() => {
     soundEngine.unlock();
@@ -138,7 +152,6 @@ export function GameViewport({
 
   const isConnected = connectionState === 'connected';
   // Grands jeux : le jeu pilote la résistance, le cycliste ne règle que le dosage
-  const drivesEffort = FEATURED_IDS.has(game.meta.id);
   const effortPct = Math.round(profile.effortScale * 100);
   const nudgeEffort = (delta: number) =>
     trainerStore.updateProfile({ effortScale: Math.max(60, Math.min(130, effortPct + delta)) / 100 });
@@ -309,8 +322,21 @@ export function GameViewport({
         <div className="modal-backdrop" onClick={() => setPaused(false)}>
           <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h2>{game.meta.title} — Pause</h2>
+              <h2>{linkLost ? 'Home trainer déconnecté' : `${game.meta.title} — Pause`}</h2>
             </div>
+            {linkLost && (
+              <div className="modal-section">
+                <p>Ta partie est en pause. Reconnecte-toi, elle reprendra toute seule.</p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={connectionState === 'connecting'}
+                  onClick={() => void trainerStore.connectBluetooth()}
+                >
+                  <Bluetooth size={16} /> {connectionState === 'connecting' ? 'Connexion…' : 'Reconnecter'}
+                </button>
+              </div>
+            )}
 
             {!drivesEffort && <div className="modal-section">
               <p className="modal-section-title">Résistance Direto XR-T</p>
@@ -360,8 +386,8 @@ export function GameViewport({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button type="button" className="btn btn-primary" onClick={() => setPaused(false)}>
-                <Play size={16} /> Reprendre
+              <button type="button" className={linkLost ? 'btn' : 'btn btn-primary'} onClick={() => setPaused(false)}>
+                <Play size={16} /> {linkLost ? 'Continuer en simulation' : 'Reprendre'}
               </button>
               {fullscreen.supported && (
                 <button type="button" className="btn" onClick={fullscreen.toggle}>

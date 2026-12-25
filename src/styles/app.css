@@ -246,6 +246,22 @@
   }
 }
 
+/* Téléphone couché : une seule ligne fine, le jeu garde la hauteur */
+@media (max-height: 480px) and (orientation: landscape) {
+  .sim-bar {
+    flex-wrap: nowrap;
+    width: auto;
+    padding: 2px 10px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .sim-group input[type='range'] {
+    width: 84px;
+  }
+  .sim-keys {
+    display: none;
+  }
+}
+
 /* ===== Pause Overlay & Modal ===== */
 .modal-backdrop {
   position: fixed;
