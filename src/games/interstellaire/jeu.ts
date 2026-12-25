@@ -1,7 +1,7 @@
 /* Voyage interstellaire : écrans, tableau de bord et boucle de jeu. La logique de séance est dans logique.ts. */
 import type { GameBridge, MountedGame } from '../../core/types';
 import { CFG, MODULES, PROFILS, SECTEURS, type ModuleId, type ProfilId } from './config';
-import { POS, dessinerCadran, dessinerProfil } from './cadran';
+import { POS, dessinerRuban, dessinerProfil } from './cadran';
 import { cartePostale } from './cartePostale';
 import { demanderEffort } from './effort';
 import {
@@ -50,10 +50,11 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     <section class="vaisseau"><div class="mods"></div><div class="detail" aria-live="polite"></div></section>
     <section class="carnet"><div class="fil"></div></section>
     <section class="vol"><canvas class="profil" aria-hidden="true"></canvas>
-      <div class="bordg"><span>Arrivée dans</span><b class="total"></b><em class="retard"></em><br><button class="demo" hidden></button></div><div class="bordd"></div>
-      <div class="consigne"><p class="phase"></p><h2 class="ordre"></h2><p class="recit"></p></div><div class="toast" role="status"></div>
-      <canvas class="cadran" aria-hidden="true"></canvas>
-      <div class="mes watts"><b>0</b><div class="vit" aria-hidden="true"><i></i><u></u></div><span></span></div><div class="mes cadence"><b>0</b><span></span></div>
+      <div class="consigne"><p class="phase"></p><h2 class="ordre"></h2><p class="recit"></p></div>
+      <div class="cap"><p><span>Arrivée</span> <b class="total"></b></p><em class="retard"></em><span class="mult"></span><button class="demo" hidden></button></div><div class="toast" role="status"></div>
+      <div class="mes watts"><b>0</b><div class="vit" aria-hidden="true"><i></i><u></u></div><span></span></div>
+      <div class="pas"><p><b></b><span></span></p><canvas class="cadran" aria-hidden="true"></canvas></div>
+      <div class="mes cadence"><b>0</b><span></span></div>
     </section>
     <section class="arrivee"><div class="recit-arr"></div></section>
     <div class="stock"></div>
@@ -281,7 +282,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
   }
 
   const texte = (el: HTMLElement, t: string) => { if (el.textContent !== t) el.textContent = t; };
-  const H = { phase: $('.phase'), ordre: $('.ordre'), recit: $('.recit'), total: $('.total'), retard: $('.retard'), vit: $('.vit'), droite: $('.bordd'), w: $('.watts b'), cw: $('.watts span'), c: $('.cadence b'), cc: $('.cadence span') };
+  const H = { phase: $('.phase'), ordre: $('.ordre'), recit: $('.recit'), total: $('.total'), retard: $('.retard'), vit: $('.vit'), mult: $('.mult'), temps: $('.pas b'), sous: $('.pas span'), w: $('.watts b'), cw: $('.watts span'), c: $('.cadence b'), cc: $('.cadence span') };
   function hud() {
     if (!V) return;
     const s = V.s, e = etape(s), k = e.sg.k, m = mesure(), ev = evaluer(e, m), t = bridge.getTelemetry(), now = performance.now(), rapide = vitesse > 1, sprint = !!e.p.sprint;
@@ -290,22 +291,22 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     vol.classList.toggle('bas', z < 0); vol.classList.toggle('trop', z > 0); vol.classList.toggle('sprint', sprint);
     texte(H.phase, e.sg.lab);
     texte(H.ordre, relief ? 'Relance la cadence' : z ? (ev.axe === 'cad' ? (z < 0 ? 'Mouline plus vite' : 'Ralentis la cadence') : 'Accélère !') : e.p.txt);
-    const iris = k === 'croisiere' && !!V.irisTxt && s.t < V.irisFin; H.recit.classList.toggle('iris', iris || relief);
+    const iris = k === 'croisiere' && !!V.irisTxt && s.t < V.irisFin; H.recit.classList.toggle('iris', iris || relief); H.recit.hidden = !iris && !relief && s.st > 9;
     texte(H.recit, relief ? 'La résistance s’allège pour t’aider.' : iris ? V.irisTxt : k === 'croisiere' ? `Cap sur ${nomPlanete(save, V.p)}.` : RECIT[k]);
     texte(H.w, String(Math.round(m.watts)));
     const max = e.cible * m.ftp, perdus = (V.perdus = (m.monte && !rapide) || V.pause || e.dans < CFG.vitesse.graceSec ? 0 : surplus(s.wl ?? m.watts, max)), lent = (s.v ?? 1) < .97;
     vol.classList.toggle('lent', lent); vol.classList.toggle('exces', perdus > 0);
-    texte(H.cw, m.monte && !rapide ? 'watts, ça monte' : perdus ? `${Math.round(perdus)} watts perdus` : lent ? `ralenti, vise ${Math.round(max)} W` : `vitesse max à ${Math.round(max)} W`);
+    texte(H.cw, m.monte && !rapide ? 'watts, ça monte' : perdus ? `${Math.round(perdus)} watts perdus` : lent ? `ralenti, vise ${Math.round(max)} W` : `max à ${Math.round(max)} W`);
     H.vit.style.setProperty('--w', clamp(m.watts / max, 0, 1).toFixed(3)); H.vit.style.setProperty('--s', (perdus ? clamp(m.watts / max - 1, 0, .3) / .3 : 0).toFixed(3));
     texte(H.retard, (s.retard ?? 0) >= 20 ? `+${mmss(s.retard ?? 0)}` : '');
-    texte(H.c, m.cadence > 0 ? String(Math.round(m.cadence)) : '–'); texte(H.cc, 'tours/min');
+    texte(H.c, m.cadence > 0 ? String(Math.round(m.cadence)) : '–'); texte(H.cc, e.p.cad && !sprint ? `vise ${e.p.cad} tr/min` : 'tours/min');
     texte(H.total, mmss(resteTotal(s)));
-    const dr = RES.map((r) => (s.gains[r] >= 1 ? res(r, s.gains[r]) : '')).join('') + `<span class="mult">Endurance ×${virgule(CFG.multi(s.ts))}</span>`; if (H.droite.innerHTML !== dr) H.droite.innerHTML = dr;
+    texte(H.mult, `Endurance ×${virgule(CFG.multi(s.ts))}`);
     V.q = clamp(s.st / e.sg.d, 0, 1);
     const avance = k === 'pirates' ? V.dist : V.q, visee = e.cible * m.ftp, sous = e.sg.steps.length > 1 && k !== 'croisiere' ? (e.sg.n ? `sprint ${Math.floor(e.idx / 2) + 1} sur ${e.sg.n}` : `virage ${e.idx + 1} sur ${e.sg.steps.length}`) : suite(s);
     const couleur = z < 0 ? '#8fc4ff' : z > 0 ? '#ff5b38' : '#7be0cd';
-    dessinerCadran(cadran, sprint ? { min: visee * .3, max: visee * 1.5, lo: ev.lo, hi: visee * 1.5, val: m.watts, repere: '', couleur, avance, temps: mmss(Math.ceil(e.reste)), sous }
-      : { min: 40, max: 120, lo: ev.lo, hi: ev.hi, val: m.cadence || 40, repere: e.p.cad ? String(e.p.cad) : '', couleur, avance, temps: mmss(Math.ceil(e.reste)), sous });
+    texte(H.temps, mmss(Math.ceil(e.reste))); texte(H.sous, sous);
+    dessinerRuban(cadran, { ...(sprint ? { min: visee * .3, max: visee * 1.5, lo: ev.lo, hi: visee * 1.5, val: m.watts } : { min: 40, max: 120, lo: ev.lo, hi: ev.hi, val: m.cadence || 40 }), couleur, avance });
     dessinerProfil(profil, s.plan, somme(s.plan.slice(0, s.i)) + s.st);
   }
   function suite(s: Seance) { const n = s.plan[s.i + 1]; return n ? 'puis ' + (EVN[n.k] ?? { saut: 'saut', croisiere: 'croisière', recup: 'récupération', anomalie: 'anomalie', approche: 'approche', chauffe: '', reprise: '' }[n.k as string] ?? '') : 'dernière ligne droite'; }
@@ -347,8 +348,8 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     const cadre = racine.getBoundingClientRect(); let b = 0, gauche = 0;
     document.querySelectorAll('.sim-bar,.resistance-bar').forEach((el) => { const r = el.getBoundingClientRect(); if (r.height && r.bottom > cadre.bottom - 40) { b = Math.max(b, cadre.bottom - r.top + 4); gauche = r.left; } });
     b = Math.min(Math.round(b), cadre.height * .4);
-    const cotes = cadre.width > cadre.height && b > 0 && gauche > cadre.left + 150, v = `${b} ${cotes} ${cadre.width > cadre.height}`;
-    if (v !== etatSocle) { etatSocle = v; basSim = b; jeu.style.setProperty('--bas', b + 'px'); jeu.style.setProperty('--basc', (cotes ? 0 : b) + 'px'); jeu.classList.toggle('serre', cadre.width > cadre.height && b > cadre.height * .25); if (ecran === 'carte') dessinerCarte(); }
+    const cotes = cadre.width > cadre.height && b > 0 && gauche > cadre.left + 150, v = `${b} ${cotes} ${cadre.width > cadre.height} ${Math.round(cadre.height)}`;
+    if (v !== etatSocle) { etatSocle = v; basSim = b; jeu.style.setProperty('--bas', b + 'px'); jeu.style.setProperty('--basc', (cotes ? 0 : b) + 'px'); jeu.classList.toggle('serre', cadre.height - b < (cadre.width > cadre.height ? 290 : 620)); if (ecran === 'carte') dessinerCarte(); }
   }
 
   /* ----- boucle d'affichage ----- */
@@ -357,11 +358,11 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     raf = requestAnimationFrame(boucle); const dt = Math.max(0, (t - tImg) / 1000); tImg = t; if (!rendu) return;
     const W = jeu.clientWidth, Ha = jeu.clientHeight, port = W < Ha;
     let f: Vue = { vue: 'carte' };
-    if (ecran === 'vaisseau') f = { vue: 'hangar', focus: mods.indexOf(focus), droite: port ? 0 : W * .04, bas: port ? Ha * .5 : 0 };
+    if (ecran === 'vaisseau') f = { vue: 'hangar', focus: mods.indexOf(focus), droite: port ? 0 : W * .04, bas: port ? basSim + 200 : 0 };
     if (ecran === 'arrivee') f = { vue: 'arrivee' };
     if (V) {
       const e = etape(V.s), k = e.sg.k === 'reprise' || e.sg.k === 'recup' ? 'croisiere' : e.sg.k;
-      f = { vue: 'vol', w: V.w / mesure().ftp, vit: V.s.v ?? 1, surplus: clamp(V.perdus / (e.cible * mesure().ftp) / .2, 0, 1), k, q: V.q, z: V.pause || e.dans < CFG.graceSec ? 0 : V.z, chaud: k === 'chauffe' ? V.q : 1, sprint: !!e.p.sprint, dist: V.dist, arr: 1 - resteTotal(V.s) / somme(V.s.plan), marche: !V.pause && !bridge.isPaused(), bas: port ? basSim + Ha * .3 : Math.max(basSim, Ha * .4), haut: port ? 130 : 60, depart: V.depart };
+      f = { vue: 'vol', w: V.w / mesure().ftp, vit: V.s.v ?? 1, surplus: clamp(V.perdus / (e.cible * mesure().ftp) / .2, 0, 1), k, q: V.q, z: V.pause || e.dans < CFG.graceSec ? 0 : V.z, chaud: k === 'chauffe' ? V.q : 1, sprint: !!e.p.sprint, dist: V.dist, arr: 1 - resteTotal(V.s) / somme(V.s.plan), marche: !V.pause && !bridge.isPaused(), bas: basSim + (port ? W * .36 : Ha * .17), haut: port ? 118 : 36, depart: V.depart };
     }
     rendu.image(f, dt);
   }
