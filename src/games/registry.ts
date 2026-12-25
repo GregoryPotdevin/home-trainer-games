@@ -1,6 +1,7 @@
 import type { GameId, GameModule } from '../core/types';
 import { aeroglideGame } from './aeroglide';
 import { bouleANeigeGame } from './bouleaneige';
+import { desertGame } from './desert';
 import { etoileNoelGame } from './etoilenoel';
 import { hypertubeGame } from './hypertube';
 import { interstellaireGame } from './interstellaire';
@@ -18,6 +19,7 @@ import { wattSurvivorsGame } from './wattsurvivors';
 export const GAMES: GameModule[] = [
   trouNoirGame,
   interstellaireGame,
+  desertGame,
   aeroglideGame,
   wattbreakerGame,
   hypertubeGame,
