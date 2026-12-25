@@ -72,11 +72,11 @@ export interface Upgrade {
 }
 
 export const UPGRADES: Upgrade[] = [
-  { id: 'horizon', nom: 'Horizon', effet: '+20 % de matière avalée', coutBase: 60, croissance: 1.5 },
-  { id: 'attraction', nom: 'Attraction', effet: '+12 % de matière, portée plus longue', coutBase: 45, croissance: 1.4 },
-  { id: 'disque', nom: 'Disque d’accrétion', effet: '+25 % quand le disque s’emballe', coutBase: 50, croissance: 1.45 },
-  { id: 'digestion', nom: 'Digestion', effet: '+20 % pendant la digestion', coutBase: 50, croissance: 1.45 },
-  { id: 'jets', nom: 'Jets', effet: '+25 % sur chaque gros morceau', coutBase: 70, croissance: 1.5 },
+  { id: 'horizon', nom: 'Horizon', effet: '+20 % de matière', coutBase: 60, croissance: 1.5 },
+  { id: 'attraction', nom: 'Attraction', effet: '+12 %, et voit plus loin', coutBase: 45, croissance: 1.4 },
+  { id: 'disque', nom: 'Disque', effet: '+25 % disque emballé', coutBase: 50, croissance: 1.45 },
+  { id: 'digestion', nom: 'Digestion', effet: '+20 % en digérant', coutBase: 50, croissance: 1.45 },
+  { id: 'jets', nom: 'Jets', effet: '+25 % par gros morceau', coutBase: 70, croissance: 1.5 },
 ];
 
 export const EFFET = {

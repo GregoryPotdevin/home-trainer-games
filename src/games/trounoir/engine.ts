@@ -13,7 +13,7 @@ import {
 import { matiereObjets, matierePoints, type UniformesMaree } from './matiere';
 import { creerAtelier } from './objets';
 import { creerRendu, QUALITE_MAX, type EtatTrou } from './rendu';
-import { CLE_ESSAI, CLE_SAUVEGARDE, charger, enregistrer, progressionNeuve, type Progression } from './sauvegarde';
+import { CLE_ESSAI, CLE_SAUVEGARDE, charger, enregistrer, progressionNeuve, type Progression, stockageDisponible } from './sauvegarde';
 import { creerSon } from './son';
 
 /** Un objet comestible posé dans le décor. */
@@ -110,7 +110,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
   let prog: Progression = charger(cle());
   let partie: Partie = creerPartie(prog, prog.duree, prog.intensite, hasard);
   let mode: 'menu' | 'jeu' | 'bilan' = 'menu';
-  let sauvegardeOk = true;
+  let sauvegardeOk = stockageDisponible();
   let scoreRapporte = true;
 
   const preparerEssai = () => {
@@ -798,7 +798,9 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
     horlogeHud -= dtReel;
     if (horlogeHud <= 0 && mode === 'jeu') {
       horlogeHud = 0.12;
-      hud.maj(partie, commande.watts, commande.cadence, bridge.getProfile().ftp);
+      const tel = bridge.getTelemetry();
+      hud.maj(partie, commande.watts, commande.cadence, bridge.getProfile().ftp,
+        piloteAuto ? { phase: 'active', watts: null } : { phase: tel.effortPhase, watts: tel.ergWatts });
     }
   };
 

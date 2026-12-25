@@ -1,6 +1,5 @@
 import {
   ECHELLES,
-  FACTEUR_INTENSITE,
   UPGRADES,
   universCourant,
   type DureeSeance,
@@ -57,50 +56,89 @@ export const CSS = `
 .tn-mot b{display:block;font-size:clamp(17px,4.8vmin,30px);font-weight:700;color:var(--or);line-height:1.1}
 .tn-mot span{display:block;font-size:clamp(16px,4.4vmin,27px);font-weight:500;line-height:1.2;margin-top:3px}
 .tn-titre{left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;padding:0 6vw;opacity:0;transition:opacity .6s}
-.tn-titre.on{opacity:1}
+.tn-titre.on{opacity:1}.tn-j:has(.tn-titre.on) .tn-mot{opacity:0}
 .tn-titre b{display:block;font-size:clamp(44px,15vmin,120px);font-weight:800;line-height:.95;letter-spacing:-.02em}
 .tn-titre span{display:block;font-size:clamp(18px,5vmin,34px);font-weight:500;margin-top:10px;line-height:1.2}
 .tn-gain{left:50%;top:44%;font-size:clamp(20px,6vmin,44px);font-weight:800;color:#ffe08a;animation:tnGain 1.5s ease-out forwards;white-space:nowrap}
 @keyframes tnGain{0%{transform:translate(-50%,0) scale(.6);opacity:0}15%{transform:translate(-50%,-14px) scale(1.12);opacity:1}100%{transform:translate(-50%,-90px) scale(.95);opacity:0}}
-.tn-pan{position:absolute;inset:0;display:none;pointer-events:auto;background:rgba(6,5,16,.8);padding:56px var(--d) var(--centre) var(--g)}
-.tn-pan.on{display:block}
-.tn-pan.leger{background:linear-gradient(90deg,rgba(6,5,16,.86) 30%,rgba(6,5,16,.55) 58%,rgba(6,5,16,0) 88%)}
-.tn-int{max-width:900px;max-height:100%;margin:0 auto;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:14px}
-.tn-pan.leger .tn-int{margin:0;max-width:min(60vw,760px)}
-.tn-pan h2{margin:0;font-size:clamp(38px,12vmin,84px);font-weight:800;line-height:.92;letter-spacing:-.02em}
-.tn-pan h3{margin:18px 0 8px;font-size:18px;font-weight:700}
-.tn-pan p{margin:8px 0;font-size:clamp(16px,4vmin,20px);line-height:1.35;max-width:62ch}
+.tn-j::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 46% 48% at 0 0,rgba(6,5,16,.62),transparent),radial-gradient(ellipse 34% 40% at 100% 0,rgba(6,5,16,.55),transparent),radial-gradient(ellipse 40% 44% at 0 100%,rgba(6,5,16,.6),transparent),radial-gradient(ellipse 46% 44% at 100% 100%,rgba(6,5,16,.6),transparent)}
+.tn-pan{position:absolute;inset:0;display:none;flex-direction:column;pointer-events:auto;background:radial-gradient(ellipse 90% 80% at 50% 45%,rgba(20,9,24,.86),rgba(5,4,13,.95));padding:58px var(--d) var(--centre) var(--g)}
+.tn-pan.on{display:flex}
+.tn-pan.leger{background:linear-gradient(90deg,rgba(6,5,16,.9) 26%,rgba(6,5,16,.62) 50%,rgba(6,5,16,0) 74%)}
+.tn-int{box-sizing:border-box;flex:0 1 auto;min-height:0;margin:0 calc(var(--d)*-1) 0 calc(var(--g)*-1);padding:0 var(--d) 0 var(--g);overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tn-pan.leger .tn-int,.tn-pan.leger .tn-pied{max-width:min(56vw,640px)}
+.tn-pied{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding-top:12px}
+.tn-pan h2{margin:0;font-size:clamp(40px,13vmin,96px);font-weight:800;line-height:.9;letter-spacing:-.025em}
+.tn-pan h3{margin:0;font-size:16px;font-weight:600;color:#d9cfe2}
+.tn-pan p{margin:8px 0 0;font-size:clamp(16px,4vmin,21px);line-height:1.3;max-width:52ch}
 .tn-pan p.note{font-size:15px;color:#d9d4e6}
-.tn-choix{display:flex;flex-wrap:wrap;gap:8px}
-.tn-choix button{min-height:48px;padding:8px 18px;border-radius:24px;border:1.5px solid rgba(255,255,255,.34);background:rgba(255,255,255,.07);font-weight:600;font-size:17px}
-.tn-choix button.on{background:#fff;color:#120c22;border-color:#fff}
-.tn-go{margin-top:20px;min-height:60px;padding:10px 34px;border:0;border-radius:30px;background:var(--or);color:#241202!important;font-weight:800!important;font-size:22px!important}
-.tn-go2{margin:20px 0 0 10px;min-height:52px;padding:10px 20px;border:1.5px solid rgba(255,255,255,.34);border-radius:30px;background:transparent;font-weight:600!important;font-size:17px!important}
-.tn-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 36px}
-.tn-up{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:12px}
-.tn-up button{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;min-height:72px;padding:10px 14px;border-radius:16px;border:1.5px solid rgba(255,255,255,.2);background:rgba(20,16,38,.75);opacity:.62}
-.tn-up button.ok{opacity:1;border-color:var(--or)}
-.tn-up svg{width:46px;height:46px}
-.tn-up b{display:block;font-size:18px;font-weight:700;line-height:1.15}
-.tn-up span{font-size:15px;line-height:1.2;color:#e3ddef}
-.tn-up i{font-style:normal;font-weight:800;font-size:18px;color:var(--or)}
-.tn-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 22px;margin-top:16px}
-.tn-stats div b{display:block;font-size:clamp(28px,8vmin,46px);font-weight:800;line-height:1}
-.tn-stats div span{font-size:15px;color:#d9d4e6}
+.tn-regle{display:flex;align-items:center;margin:12px 4px 2px;padding:0;list-style:none;max-width:480px}
+.tn-regle li{flex:1 1 0;display:flex;align-items:center;justify-content:flex-end;position:relative;height:38px}
+.tn-regle li:first-child{flex:0 0 auto}
+.tn-regle li:not(:first-child)::before{content:'';position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:rgba(255,255,255,.28)}
+.tn-regle li.fait::before,.tn-regle li.ici::before{background:var(--or)!important}
+.tn-regle i{position:relative;display:block;width:var(--t);height:var(--t);border-radius:50%;background:#2a2336;box-shadow:0 0 0 2px rgba(255,255,255,.4)}
+.tn-regle .fait i{background:var(--or);box-shadow:none}
+.tn-regle .ici i{background:#05040c;box-shadow:0 0 0 3px var(--or),0 0 18px 5px rgba(255,150,60,.75)}
+.tn-ligne{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 18px;margin-top:6px}
+.tn-ligne h3{flex:none;width:82px}
+.tn-choix{display:flex;flex-wrap:wrap;gap:0 20px}
+.tn-choix button{min-height:46px;padding:4px 2px;border:0;background:none;font-weight:600;font-size:19px;color:#cfc6da;border-bottom:3px solid transparent}
+.tn-choix button.on{color:#fff;font-weight:800;border-bottom-color:var(--or)}
+.tn-go{min-height:60px;padding:8px 36px;border:0;border-radius:30px;background:radial-gradient(ellipse 120% 190% at 50% 120%,#fff0c9,#ffb35c 48%,#ff7a35);color:#241202!important;font-weight:800!important;font-size:23px!important;box-shadow:0 0 34px rgba(255,130,50,.45)}
+.tn-go2{min-height:52px;padding:8px 4px;border:0;background:none;font-weight:600!important;font-size:18px!important;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:6px}
+.tn-passer{margin-top:4px;min-height:48px;display:none;text-shadow:inherit}
+.tn-pan button:focus-visible{outline:3px solid #fff;outline-offset:3px;border-radius:10px}
+.tn-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 22px}
+.tn-tete h2{font-size:clamp(32px,9.5vmin,66px)}
+.tn-tete p{margin:4px 0 0}
+.tn-orbites{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 10px;margin-top:4px;padding:14px 0 4px}
+.tn-orbites::before{content:'';position:absolute;left:4%;right:4%;top:-6px;height:122px;border-radius:50%;background:radial-gradient(ellipse 50% 50%,transparent 58%,rgba(255,140,60,.0) 60%,rgba(255,160,80,.5) 74%,rgba(255,225,170,.2) 80%,transparent 96%)}
+.tn-orbites button{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;border:0;background:none;padding:0 2px 6px;min-height:48px}
+.tn-orbites button:nth-child(2),.tn-orbites button:nth-child(4){transform:translateY(12px)}
+.tn-orbites button:nth-child(3){transform:translateY(17px)}
+.tn-astre{--p:0;flex:none;display:grid;place-items:center;width:78px;height:78px;border-radius:50%;background:radial-gradient(circle,#0a0714 63%,transparent 64%),conic-gradient(var(--or) calc(var(--p)*1turn),rgba(255,255,255,.22) 0)}
+.tn-astre svg{width:44px;height:44px;opacity:.75}
+.ok .tn-astre{box-shadow:0 0 26px 6px rgba(255,150,60,.6)}.ok .tn-astre svg{opacity:1}
+.tn-orbites b{display:block;margin-top:5px;font-size:18px;font-weight:700;line-height:1.1}
+.tn-orbites em{display:block;font-style:normal;font-size:15px;line-height:1.2;color:#e3ddef}
+.tn-orbites i{display:block;font-style:normal;font-weight:700;font-size:16px;color:#d9cfe2;margin-top:2px}
+.tn-orbites .ok i{color:var(--or)}
+.tn-stats{display:flex;flex-wrap:wrap;gap:8px 30px;margin-top:12px}
+.tn-stats b{display:block;font-size:clamp(26px,8vmin,46px);font-weight:800;line-height:1}
+.tn-stats span{font-size:15px;color:#d9d4e6}
 @media (orientation:portrait){
  .tn-masse{top:58px;max-width:62vw}.tn-masse b{font-size:clamp(46px,14.5vw,92px)}
  .tn-masse .tn-jauge{width:56vw}
  .tn-droite{top:58px}.tn-droite b{font-size:clamp(26px,8vw,54px)}
  .tn-defi{top:auto;bottom:calc(var(--bas) + 136px);width:90vw}.tn-mot{bottom:calc(var(--bas) + 136px);width:92vw}
  .tn-phase{max-width:52vw}.tn-phase .tn-jauge{width:40vw}
- .tn-cols{grid-template-columns:minmax(0,1fr)}
- .tn-pan.leger{background:linear-gradient(180deg,rgba(6,5,16,.8) 55%,rgba(6,5,16,.35))}.tn-pan.leger .tn-int{max-width:none}
+ .tn-pan.leger{background:linear-gradient(180deg,rgba(6,5,16,.8) 55%,rgba(6,5,16,.35))}.tn-pan.leger .tn-int,.tn-pan.leger .tn-pied{max-width:none}
+ .tn-ligne{gap:0 10px}.tn-choix{gap:0 15px}.tn-regle{margin-right:10px}
+ .tn-pan{padding-top:66px}.tn-pan.leger{background:linear-gradient(180deg,rgba(6,5,16,.92) 0,rgba(6,5,16,.8) 34%,rgba(6,5,16,.35) 52%,rgba(6,5,16,.88) 78%)}
+ .tn-pan.leger .tn-pied{margin-top:auto}
+ .tn-orbites{grid-template-columns:minmax(0,1fr);gap:8px;padding:8px 0}
+ .tn-orbites::before{left:-62vw;right:auto;width:92vw;top:-4%;height:108%;background:radial-gradient(ellipse 50% 50%,transparent 60%,rgba(255,160,80,.42) 76%,rgba(255,225,170,.16) 83%,transparent 97%)}
+ .tn-orbites button{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:14px;text-align:left;padding:0}
+ .tn-orbites button:nth-child(n){transform:none}
+ .tn-orbites button:nth-child(2),.tn-orbites button:nth-child(4){margin-left:16px}.tn-orbites button:nth-child(3){margin-left:22px}
+ .tn-orbites b{margin:0}.tn-orbites i{font-size:18px}
  .tn-defi.on+.tn-mot{opacity:0}
 }
 @media (orientation:landscape) and (max-height:480px){
- .tn-defi{top:54px;width:34vw}.tn-masse .tn-jauge{width:27vw}.tn-pan h3{margin-top:12px}
+ .tn-defi{top:54px;width:34vw}.tn-masse .tn-jauge{width:27vw}.tn-pan h2{font-size:44px}.tn-regle{margin:4px 0 0}.tn-regle li{height:32px}.tn-ligne{margin-top:0}.tn-choix button{min-height:44px;font-size:18px}.tn-go{min-height:54px}.tn-pied{padding-top:8px}
  .tn-titre{top:46%}
 }
+@media (orientation:landscape) and (max-height:520px){
+ .tn-pan.on{flex-direction:row;padding-bottom:0}
+ .tn-int{flex:1 1 0;margin-right:0;padding-right:16px;margin-bottom:var(--centre)}
+ .tn-pan.leger .tn-int{max-width:min(60vw,640px)}
+ .tn-pan .tn-pied{flex:none;width:206px;margin-left:auto;padding:0 0 18px;flex-flow:column-reverse nowrap;align-items:flex-end;justify-content:flex-start;gap:4px;text-align:right}
+ .tn-pied .tn-go{padding:8px 22px;font-size:21px!important}
+ .tn-pied .tn-go2{min-height:46px}
+ .tn-orbites{gap:0 4px}.tn-orbites b{font-size:17px}
+}
+@media (orientation:landscape) and (max-width:820px){.tn-masse{top:52px}}
 @media (prefers-reduced-motion:reduce){.tn-gain{animation-duration:.01s}}
 `;
 
@@ -153,7 +191,7 @@ export interface ActionsHud {
 
 export interface Hud {
   racine: HTMLDivElement;
-  maj: (p: Partie, watts: number, cadence: number, ftp: number) => void;
+  maj: (p: Partie, watts: number, cadence: number, ftp: number, effort: { phase: string; watts: number | null }) => void;
   mot: (titre: string, texte: string, ms?: number) => void;
   titre: (t: string, s: string, ms: number) => void;
   gain: (t: string) => void;
@@ -209,10 +247,13 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
   let dernierProg: Progression | null = null;
   let derniereOpt: OptionsMenu | null = null;
   let dernierArret = '';
+  const avales: string[] = [];
+  let comptes = 0;
+  let morceauVu = '';
 
-  const montrer = (quoi: typeof ouvert, html: string, leger = false) => {
+  const montrer = (quoi: typeof ouvert, html: string, pied: string, leger = false) => {
     ouvert = quoi;
-    pan.innerHTML = `<div class="tn-int">${html}</div>`;
+    pan.innerHTML = `<div class="tn-int">${html}</div><div class="tn-pied">${pied}</div>`;
     pan.classList.add('on');
     pan.classList.toggle('leger', leger);
     jeu.style.visibility = 'hidden';
@@ -232,31 +273,33 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
     const b = (attr: string, lib: string, on: boolean) => `<button type="button" ${attr} class="${on ? 'on' : ''}" aria-pressed="${on}">${lib}</button>`;
     const durees: Array<[DureeSeance, string]> = [[0, 'Libre'], [20, '20 min'], [40, '40 min'], [60, '60 min']];
     const ints: Array<[Intensite, string]> = [['douce', 'Douce'], ['normale', 'Normale'], ['costaude', 'Costaude']];
+    const regle = ECHELLES.map((e, i) => `<li class="${i < g.echelle ? 'fait' : i === g.echelle ? 'ici' : ''}" style="--t:${8 + i * 3}px" title="${e.nom}"><i></i></li>`).join('');
+    const ligne = (titre: string, html: string) => `<div class="tn-ligne"><h3>${titre}</h3><div class="tn-choix">${html}</div></div>`;
     montrer('menu', `
       <h2>Trou noir</h2>
-      <p>${neuf ? 'Vous venez d’hériter d’un trou noir d’un gramme. Pédalez pour le nourrir. Il commencera par un caillou.' : `Il pèse ${masseCourte(masseActuelle(g))} et grignote ${ECHELLES[g.echelle].nom.toLowerCase()} (${Math.round(progresEchelle(g) * 100)} %).${g.graines ? ` Big Bangs : ${g.graines}, gains de base ×${(1 + g.graines * 0.5).toLocaleString('fr-FR')}.` : ''}`}</p>
+      <p>${neuf ? 'Vous héritez d’un trou noir d’un gramme. Il a faim.' : `Il pèse ${masseCourte(masseActuelle(g))}. ${ECHELLES[g.echelle].nom} : ${Math.round(progresEchelle(g) * 100)} % avalé.${g.graines ? ` Big Bangs : ${g.graines}.` : ''}`}</p>
+      <ol class="tn-regle" aria-label="Échelle ${g.echelle + 1} sur ${ECHELLES.length}">${regle}</ol>
+      ${ligne('Durée', durees.map(([v, l]) => b(`data-duree="${v}"`, l, g.duree === v)).join(''))}
+      ${ligne('Effort', ints.map(([v, l]) => b(`data-int="${v}"`, l, g.intensite === v)).join(''))}
+      ${o.simulateur ? ligne('Simulation', ([[0, 'Mes watts'], [1, 'Pilote'], [10, '×10'], [60, '×60']] as const).map(([v, l]) => b(`data-essai="${v}"`, l, o.essai === v)).join('')) : ''}
       ${g.univers ? `<p class="note">${uni.nom}. ${uni.description}</p>` : ''}
-      <div class="tn-cols"><div><h3>Durée</h3><div class="tn-choix">${durees.map(([v, l]) => b(`data-duree="${v}"`, l, g.duree === v)).join('')}</div></div>
-      <div><h3>Intensité</h3><div class="tn-choix">${ints.map(([v, l]) => b(`data-int="${v}"`, l, g.intensite === v)).join('')}</div></div></div>
-      ${g.seance ? `<button type="button" class="tn-go" data-a="reprendre">Reprendre à ${formaterDuree(g.seance.ecouleSec)}</button><button type="button" class="tn-go2" data-a="go">Nouvelle séance</button>` : '<button type="button" class="tn-go" data-a="go">C’est parti</button>'}
-      <p class="note" data-k="car"></p>
-      ${o.bluetoothAbsent ? '<p class="note">Bluetooth indisponible dans cette page : le home trainer ne peut pas s’y connecter. La partie se joue en simulation avec les curseurs du bas.</p>' : ''}
-      ${o.sauvegardeOk ? '' : '<p class="note">Ce navigateur refuse d’enregistrer la progression : elle sera perdue en quittant.</p>'}
-      ${o.simulateur ? `<h3>Mode simulation</h3><div class="tn-choix">${([[0, 'Je règle les watts'], [1, 'Pilote automatique'], [10, 'Accéléré ×10'], [60, 'Accéléré ×60']] as const).map(([v, l]) => b(`data-essai="${v}"`, l, o.essai === v)).join('')}</div><p class="note">Le pilote automatique joue sur une progression d’essai séparée de la vôtre.</p>` : ''}
-      ${neuf ? '' : '<button type="button" class="tn-go2" style="margin-left:0" data-a="effacer">Tout effacer</button>'}`, true);
+      ${o.simulateur && o.essai ? '<p class="note">Le pilote joue sur une progression d’essai, séparée de la vôtre.</p>' : ''}
+      ${o.bluetoothAbsent ? '<p class="note">Bluetooth indisponible dans cette page : le home trainer ne peut pas s’y connecter. On joue en simulation, avec les curseurs du bas.</p>' : ''}
+      ${o.sauvegardeOk ? '' : '<p class="note">Ce navigateur refuse d’enregistrer la progression : elle sera perdue en fermant la page.</p>'}
+      ${neuf ? '' : '<button type="button" class="tn-go2" data-a="effacer">Tout effacer</button>'}`,
+    `${g.seance ? `<button type="button" class="tn-go" data-a="reprendre">Reprendre à ${formaterDuree(g.seance.ecouleSec)}</button><button type="button" class="tn-go2" data-a="go">Nouvelle séance</button>` : '<button type="button" class="tn-go" data-a="go">C’est parti</button>'}<span data-k="car"></span>`, true);
   };
 
   const rendreBoutique = () => {
     const g = dernierProg!;
     montrer('boutique', `
-      <h2 style="font-size:clamp(30px,9vmin,60px)">${Math.floor(g.miettes).toLocaleString('fr-FR')} miette${g.miettes >= 2 ? 's' : ''}</h2>
-      <p>${dernierArret || 'Chaque upgrade augmente ce que vos watts rapportent. L’effort demandé ne change pas.'}</p>
-      <div class="tn-up">${UPGRADES.map((u) => {
+      <div class="tn-tete"><h2>${Math.floor(g.miettes).toLocaleString('fr-FR')} miette${g.miettes >= 2 ? 's' : ''}</h2>
+      <p>${dernierArret || 'Vos watts rapporteront plus, à effort égal.'}</p></div>
+      <div class="tn-orbites">${UPGRADES.map((u) => {
         const c = coutUpgrade(g, u.id);
-        return `<button type="button" data-up="${u.id}" class="${g.miettes >= c ? 'ok' : ''}"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[u.id]}</svg><span><b>${u.nom}, niveau ${g.niveaux[u.id]}</b>${u.effet}</span><i>${formaterMiettes(c)}</i></button>`;
-      }).join('')}</div>
-      <div class="tn-choix" style="margin-top:16px"><button type="button" data-auto="1" class="${g.upgradesAuto ? 'on' : ''}">Achat automatique</button><button type="button" data-auto="0" class="${g.upgradesAuto ? '' : 'on'}">Je choisis</button></div>
-      <button type="button" class="tn-go" data-a="fermer">Continuer</button><button type="button" class="tn-go2" data-a="calmer">Retour au calme</button><button type="button" class="tn-go2" data-a="finir">Finir la séance</button>`);
+        return `<button type="button" data-up="${u.id}" class="${g.miettes >= c ? 'ok' : ''}"><span class="tn-astre" style="--p:${Math.min(1, g.miettes / c).toFixed(2)}"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[u.id]}</svg></span><span><b>${u.nom} ${g.niveaux[u.id]}</b><em>${u.effet}</em></span><i>${formaterMiettes(c)}</i></button>`;
+      }).join('')}</div>`,
+    `<button type="button" class="tn-go" data-a="fermer">Continuer</button><div class="tn-choix"><button type="button" data-auto="1" class="${g.upgradesAuto ? 'on' : ''}">Achat auto</button><button type="button" data-auto="0" class="${g.upgradesAuto ? '' : 'on'}">Je choisis</button></div><button type="button" class="tn-go2" data-a="calmer">Retour au calme</button><button type="button" class="tn-go2" data-a="finir">Finir</button>`);
   };
 
   const clic = (e: Event) => {
@@ -297,16 +340,21 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
   };
   racine.addEventListener('click', clic);
 
-  const passer = el('button', 'tn-go2', 'Déjà chaud, passer');
+  const passer = el('button', 'tn-go2 tn-passer', 'Déjà chaud, passer');
   passer.type = 'button';
   passer.dataset.a = 'passer';
-  passer.style.cssText = 'margin:8px 0 0;min-height:44px;padding:6px 16px;font-size:16px;background:rgba(8,8,18,.6);display:none';
   jeu.querySelector('.tn-phase')!.appendChild(passer);
 
   return {
     racine,
-    maj: (p, watts, cadence, ftp) => {
+    maj: (p, watts, cadence, ftp, effort) => {
       dernierProg = p.prog;
+      if (p.morceau) morceauVu = p.morceau.nom;
+      if (p.grosMorceaux < comptes) { comptes = 0; avales.length = 0; }
+      if (p.grosMorceaux > comptes) {
+        comptes = p.grosMorceaux;
+        if (morceauVu && !avales.includes(morceauVu)) avales.push(morceauVu);
+      }
       const [n, u] = formaterMasse(masseActuelle(p.prog));
       txt(q.m, n);
       txt(q.u, u);
@@ -325,8 +373,12 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
       txt(q.p, NOMS_PHASES[p.phase]);
       const consigne = p.phase === 'emballement'
         ? 'Cadence libre, faites-vous plaisir'
-        : p.phase === 'fini' ? '' : `${Math.round(p.consigne * 100)} % FTP, ${Math.round(p.consigne * ftp)} W`;
-      txt(q.pc, p.arretSec > 1 ? 'En pause, résistance au minimum' : consigne);
+        : p.phase === 'fini' ? ''
+          : effort.phase === 'relief' ? 'Résistance relâchée, relancez'
+            // Le socle adoucit les départs et applique le réglage personnel : on affiche les watts réellement demandés.
+            : effort.watts !== null ? `Cible ${Math.round(effort.watts)} W`
+              : `Cible ${Math.round(p.consigne * ftp)} W`;
+      txt(q.pc, p.arretSec > 1 ? 'En pause, résistance au minimum' : effort.phase === 'waiting' ? 'Résistance au minimum' : consigne);
       jauge(q.pj, p.phase === 'morceau' ? 1 - p.morceauProgres : 1 - p.phaseT / p.phaseDuree);
       passer.style.display = p.phase === 'echauffement' ? 'inline-block' : 'none';
       const defi = p.phase === 'morceau' && p.morceau !== null;
@@ -343,7 +395,11 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
       if (ouvert === 'boutique') {
         const h = pan.querySelector('h2');
         if (h) txt(h as HTMLElement, `${Math.floor(p.prog.miettes).toLocaleString('fr-FR')} miette${p.prog.miettes >= 2 ? 's' : ''}`);
-        for (const b of pan.querySelectorAll<HTMLElement>('[data-up]')) b.classList.toggle('ok', p.prog.miettes >= coutUpgrade(p.prog, b.dataset.up as IdUpgrade));
+        for (const b of pan.querySelectorAll<HTMLElement>('[data-up]')) {
+          const part = p.prog.miettes / coutUpgrade(p.prog, b.dataset.up as IdUpgrade);
+          b.classList.toggle('ok', part >= 1);
+          b.querySelector<HTMLElement>('.tn-astre')!.style.setProperty('--p', Math.min(1, part).toFixed(2));
+        }
       }
     },
     mot: (t, s, ms = 4600) => {
@@ -381,12 +437,14 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
     boutiqueOuverte: () => ouvert === 'boutique',
     bilan: (p) => {
       const c = (v: string, l: string) => `<div><b>${v}</b><span>${l}</span></div>`;
+      const liste = avales.slice(-6);
       montrer('bilan', `
         <h2>${masseCourte(masseActuelle(p.prog))}</h2>
-        <p>Le trou noir s’endort dans ${ECHELLES[p.prog.echelle].nom.toLowerCase()}, à ${Math.round(progresEchelle(p.prog) * 100)} %. Il reprendra exactement là.</p>
-        <div class="tn-stats">${c(formaterDuree(p.ecoule), 'pédalées')}${c(`${Math.round(p.energieKj)} kJ`, 'produits')}${c(String(p.ecoule > 0 ? Math.round((p.energieKj * 1000) / p.ecoule) : 0), 'watts en moyenne')}${c(String(p.bouchees), 'bouchées')}${c(String(p.grosMorceaux), 'gros morceaux')}${c(`×${endurance(p.ecoule).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`, 'endurance atteinte')}</div>
-        <button type="button" class="tn-go" data-a="menu">Retour au jeu</button>
-        <p class="note">Depuis le début : ${formaterDuree(p.prog.stats.tempsSec)} de pédalage, ${p.prog.stats.grosMorceaux} gros morceaux, ${p.prog.stats.bigBangs} Big Bang${p.prog.stats.bigBangs > 1 ? 's' : ''}. Intensité ${Math.round(FACTEUR_INTENSITE[p.intensite] * 100)} %.</p>`, true);
+        ${liste.length ? `<p>Au menu aujourd’hui : ${liste.map((n) => n.charAt(0).toLowerCase() + n.slice(1)).join(', ')}.</p>` : ''}
+        <div class="tn-stats">${c(formaterDuree(p.ecoule), 'pédalées')}${c(`${Math.round(p.energieKj)} kJ`, 'produits')}${c(String(p.ecoule > 0 ? Math.round((p.energieKj * 1000) / p.ecoule) : 0), 'watts en moyenne')}${c(String(p.bouchees), p.bouchees > 1 ? 'bouchées' : 'bouchée')}${c(`×${endurance(p.ecoule).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`, 'endurance atteinte')}</div>
+        <p>Il s’endort là : ${ECHELLES[p.prog.echelle].nom.toLowerCase()}, ${Math.round(progresEchelle(p.prog) * 100)} % avalé. Il reprendra au même endroit.</p>
+        <p class="note">Depuis le début : ${formaterDuree(p.prog.stats.tempsSec)} de pédalage, ${p.prog.stats.grosMorceaux} gros morceaux, ${p.prog.stats.bigBangs} Big Bang${p.prog.stats.bigBangs > 1 ? 's' : ''}.</p>`,
+      '<button type="button" class="tn-go" data-a="menu">Terminer</button>', true);
     },
     fermer,
     dispose: () => {

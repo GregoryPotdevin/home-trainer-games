@@ -102,9 +102,17 @@ export function migrer(brut: unknown): Progression {
   return p;
 }
 
+/** Copie en mémoire : si le stockage est refusé, la progression tient au moins jusqu'à la fermeture de la page. */
+const secours = new Map<string, string>();
+
 export function charger(cle: string): Progression {
+  let brut: string | null | undefined;
   try {
-    const brut = localStorage.getItem(cle);
+    brut = localStorage.getItem(cle);
+  } catch {
+    brut = secours.get(cle);
+  }
+  try {
     return brut ? migrer(JSON.parse(brut)) : progressionNeuve();
   } catch {
     return progressionNeuve();
@@ -113,8 +121,20 @@ export function charger(cle: string): Progression {
 
 /** Renvoie false si le navigateur refuse d'enregistrer. */
 export function enregistrer(cle: string, p: Progression): boolean {
+  const texte = JSON.stringify(p);
+  secours.set(cle, texte);
   try {
-    localStorage.setItem(cle, JSON.stringify(p));
+    localStorage.setItem(cle, texte);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function stockageDisponible(): boolean {
+  try {
+    localStorage.setItem('htg_trounoir_test', '1');
+    localStorage.removeItem('htg_trounoir_test');
     return true;
   } catch {
     return false;
