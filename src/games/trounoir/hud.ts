@@ -277,13 +277,13 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
     const ligne = (titre: string, html: string) => `<div class="tn-ligne"><h3>${titre}</h3><div class="tn-choix">${html}</div></div>`;
     montrer('menu', `
       <h2>Trou noir</h2>
-      <p>${neuf ? 'Vous héritez d’un trou noir d’un gramme. Il a faim.' : `Il pèse ${masseCourte(masseActuelle(g))}. ${ECHELLES[g.echelle].nom} : ${Math.round(progresEchelle(g) * 100)} % avalé.${g.graines ? ` Big Bangs : ${g.graines}.` : ''}`}</p>
+      <p>${neuf ? 'Tu hérites d’un trou noir d’un gramme. Il a faim.' : `Il pèse ${masseCourte(masseActuelle(g))}. ${ECHELLES[g.echelle].nom} : ${Math.round(progresEchelle(g) * 100)} % avalé.${g.graines ? ` Big Bangs : ${g.graines}.` : ''}`}</p>
       <ol class="tn-regle" aria-label="Échelle ${g.echelle + 1} sur ${ECHELLES.length}">${regle}</ol>
       ${ligne('Durée', durees.map(([v, l]) => b(`data-duree="${v}"`, l, g.duree === v)).join(''))}
       ${ligne('Effort', ints.map(([v, l]) => b(`data-int="${v}"`, l, g.intensite === v)).join(''))}
       ${o.simulateur ? ligne('Simulation', ([[0, 'Mes watts'], [1, 'Pilote'], [10, '×10'], [60, '×60']] as const).map(([v, l]) => b(`data-essai="${v}"`, l, o.essai === v)).join('')) : ''}
       ${g.univers ? `<p class="note">${uni.nom}. ${uni.description}</p>` : ''}
-      ${o.simulateur && o.essai ? '<p class="note">Le pilote joue sur une progression d’essai, séparée de la vôtre.</p>' : ''}
+      ${o.simulateur && o.essai ? '<p class="note">Le pilote joue sur une progression d’essai, séparée de la tienne.</p>' : ''}
       ${o.bluetoothAbsent ? '<p class="note">Bluetooth indisponible dans cette page : le home trainer ne peut pas s’y connecter. On joue en simulation, avec les curseurs du bas.</p>' : ''}
       ${o.sauvegardeOk ? '' : '<p class="note">Ce navigateur refuse d’enregistrer la progression : elle sera perdue en fermant la page.</p>'}
       ${neuf ? '' : '<button type="button" class="tn-go2" data-a="effacer">Tout effacer</button>'}`,
@@ -294,7 +294,7 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
     const g = dernierProg!;
     montrer('boutique', `
       <div class="tn-tete"><h2>${Math.floor(g.miettes).toLocaleString('fr-FR')} miette${g.miettes >= 2 ? 's' : ''}</h2>
-      <p>${dernierArret || 'Vos watts rapporteront plus, à effort égal.'}</p></div>
+      <p>${dernierArret || 'Tes watts rapporteront plus, à effort égal.'}</p></div>
       <div class="tn-orbites">${UPGRADES.map((u) => {
         const c = coutUpgrade(g, u.id);
         return `<button type="button" data-up="${u.id}" class="${g.miettes >= c ? 'ok' : ''}"><span class="tn-astre" style="--p:${Math.min(1, g.miettes / c).toFixed(2)}"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONES[u.id]}</svg></span><span><b>${u.nom} ${g.niveaux[u.id]}</b><em>${u.effet}</em></span><i>${formaterMiettes(c)}</i></button>`;
@@ -372,9 +372,9 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
       if (q.c.innerHTML !== ch) q.c.innerHTML = ch;
       txt(q.p, NOMS_PHASES[p.phase]);
       const consigne = p.phase === 'emballement'
-        ? 'Cadence libre, faites-vous plaisir'
+        ? 'Cadence libre, fais-toi plaisir'
         : p.phase === 'fini' ? ''
-          : effort.phase === 'relief' ? 'Résistance relâchée, relancez'
+          : effort.phase === 'relief' ? 'Résistance relâchée, relance'
             // Le socle adoucit les départs et applique le réglage personnel : on affiche les watts réellement demandés.
             : effort.watts !== null ? `Cible ${Math.round(effort.watts)} W`
               : `Cible ${Math.round(p.consigne * ftp)} W`;
@@ -385,11 +385,11 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
       q.d.classList.toggle('on', defi || p.phase === 'emballement');
       if (defi && p.morceau) {
         txt(q.dn, p.morceau.nom);
-        txt(q.dt, p.morceauProgres < 0.25 ? p.morceau.defi : p.morceauProgres < 0.75 ? 'Tenez bon, ça s’étire.' : 'Ça va céder !');
+        txt(q.dt, p.morceauProgres < 0.25 ? p.morceau.defi : p.morceauProgres < 0.75 ? 'Tiens bon, ça s’étire.' : 'Ça va céder !');
         jauge(q.dj, p.morceauProgres);
       } else if (p.phase === 'emballement') {
         txt(q.dn, 'Le disque s’emballe');
-        txt(q.dt, 'Résistance légère : tournez les jambes, tout compte double.');
+        txt(q.dt, 'Résistance légère : tourne les jambes, tout compte double.');
         jauge(q.dj, 1 - p.phaseT / p.phaseDuree);
       }
       if (ouvert === 'boutique') {
@@ -424,7 +424,7 @@ export function creerHud(conteneur: HTMLElement, act: ActionsHud): Hud {
     menu: (prog, o) => { dernierProg = prog; derniereOpt = o; effacerArme = false; rendreMenu(); },
     compteARebours: (s) => {
       const e = pan.querySelector<HTMLElement>('[data-k="car"]');
-      if (e) txt(e, s === null ? (derniereOpt?.simulateur ? '' : 'Ou commencez simplement à pédaler.') : `Vous pédalez : départ dans ${Math.ceil(s)} s.`);
+      if (e) txt(e, s === null ? (derniereOpt?.simulateur ? '' : 'Ou commence simplement à pédaler.') : `Tu pédales : départ dans ${Math.ceil(s)} s.`);
     },
     boutique: (prog, arret = '') => {
       if (!prog) { if (ouvert === 'boutique') fermer(); return; }

@@ -337,7 +337,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
     boutiqueArret = false;
     hud.fermer();
     if (s) hud.titre('On reprend', 'Tranquillement : la résistance remonte en douceur.', 3200);
-    else hud.titre('Il dort encore', partie.prog.points > 0 || prog.echelle > 0 ? 'Réveillez-le en douceur, cinq minutes suffisent.' : ECHELLES[0].arrivee, 4500);
+    else hud.titre('Il dort encore', partie.prog.points > 0 || prog.echelle > 0 ? 'Réveille-le en douceur, cinq minutes suffisent.' : ECHELLES[0].arrivee, 4500);
   };
 
   const evenements: Evenement[] = [];
@@ -349,7 +349,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
           dernierMot = temps;
           son.rot();
         } else if (e.phase === 'emballement') bridge.audio.playBoost();
-        else if (e.phase === 'calme') hud.titre('Retour au calme', 'Le trou noir s’assoupit. Vous aussi, doucement.', 4200);
+        else if (e.phase === 'calme') hud.titre('Retour au calme', 'Le trou noir s’assoupit. Toi aussi, doucement.', 4200);
         break;
       case 'reveil':
         hud.titre('Il a faim', 'Échauffement terminé.', 3200);
