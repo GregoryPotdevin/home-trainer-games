@@ -6,7 +6,7 @@ import { cartePostale } from './cartePostale';
 import { demanderEffort } from './effort';
 import {
   DEC, DEC_TXT, FRAGMENTS, IRIS, PLANETES, RES, TYPES, ajusterPente, anomalieDuJour, arriver, avancer, clamp, creerSeance, destOuverte, ecrireJournal,
-  encaisser, esc, etape, evaluer, genererPlan, hash, mmss, nb, nettoyerSave, nomPlanete, pctGalaxie, planete, reprendre, resteTotal, rng, secteurOuvert, somme,
+  encaisser, esc, etape, evaluer, genererPlan, hash, mmss, nb, nettoyerSave, nomPlanete, pctGalaxie, planete, reprendre, resteTotal, rng, secteurOuvert, somme, surplus,
   type Evenement, type Mesure, type Phase, type Planete, type Ressource, type Save, type Seance, type Visite,
 } from './logique';
 import { creerRendu, type Rendu, type Vue } from './rendu';
@@ -17,7 +17,7 @@ import saira from './saira.woff2?url';
 type Ecran = 'carte' | 'vaisseau' | 'carnet' | 'vol' | 'arrivee';
 type Pause = null | 'attente' | 'auto' | 'perdu';
 interface Vol {
-  s: Seance; p: Planete; pause: Pause; w: number; cad: number; ref: number; z: -1 | 0 | 1; cle: string; tz: number; bas: number; dist: number; q: number;
+  s: Seance; p: Planete; pause: Pause; w: number; cad: number; ref: number; z: -1 | 0 | 1; cle: string; tz: number; bas: number; dist: number; q: number; perdus: number;
   saveT: number; bip: number; iris: number; irisN: number; irisTxt: string; irisFin: number; depart: boolean; sprint: [number, number, number];
 }
 
@@ -50,10 +50,10 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     <section class="vaisseau"><div class="mods"></div><div class="detail" aria-live="polite"></div></section>
     <section class="carnet"><div class="fil"></div></section>
     <section class="vol"><canvas class="profil" aria-hidden="true"></canvas>
-      <div class="bordg"><span>Arrivée dans</span><b class="total"></b><br><button class="demo" hidden></button></div><div class="bordd"></div>
+      <div class="bordg"><span>Arrivée dans</span><b class="total"></b><em class="retard"></em><br><button class="demo" hidden></button></div><div class="bordd"></div>
       <div class="consigne"><p class="phase"></p><h2 class="ordre"></h2><p class="recit"></p></div><div class="toast" role="status"></div>
       <canvas class="cadran" aria-hidden="true"></canvas>
-      <div class="mes watts"><b>0</b><span></span></div><div class="mes cadence"><b>0</b><span></span></div>
+      <div class="mes watts"><b>0</b><div class="vit" aria-hidden="true"><i></i><u></u></div><span></span></div><div class="mes cadence"><b>0</b><span></span></div>
     </section>
     <section class="arrivee"><div class="recit-arr"></div></section>
     <div class="stock"></div>
@@ -206,7 +206,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
   function partir(p: Planete, bal: Seance | null, prof: ProfilId) {
     Son.init(); if (!bal) delete save.balises[p.id];
     const s = bal ? reprendre(bal) : creerSeance(save, p, prof), t = bridge.getTelemetry();
-    V = { s, p, pause: 'attente', w: 0, cad: t.cadence, ref: t.cadence || 85, z: 0, cle: '', tz: 0, bas: 0, dist: .3, q: 0, saveT: 0, bip: -1, iris: 40, irisN: hash(p.id + s.t), irisTxt: '', irisFin: 0, depart: s.i > 0, sprint: [0, 0, 0] };
+    V = { s, p, pause: 'attente', w: 0, cad: t.cadence, ref: t.cadence || 85, z: 0, cle: '', tz: 0, bas: 0, dist: .3, q: 0, perdus: 0, saveT: 0, bip: -1, iris: 40, irisN: hash(p.id + s.t), irisTxt: '', irisFin: 0, depart: s.i > 0, sprint: [0, 0, 0] };
     vitesse = 1; majDemo(); rendu?.ciel(p.si); rendu?.destination(p, !save.vus[p.id]); aller('vol'); dessinerPause(); hud();
   }
   let minuteur = 0;
@@ -228,7 +228,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     }
     if (d.t === 'palier') { finSprint(); if (d.e.cible > .85 || (d.e.p.cad || 0) > 88) Son.monte(); else Son.descend(); }
   }
-  const mesure = (): Mesure => { const t = bridge.getTelemetry(), p = bridge.getProfile(); return { watts: V?.w ?? t.power, cadence: V?.cad ?? t.cadence, reference: V?.ref ?? 85, ftp: p.ftp * (p.effortScale || 1), jugeable: t.effortPhase !== 'easing' && t.effortPhase !== 'relief' }; };
+  const mesure = (): Mesure => { const t = bridge.getTelemetry(), p = bridge.getProfile(); return { watts: V?.w ?? t.power, cadence: V?.cad ?? t.cadence, reference: V?.ref ?? 85, ftp: p.ftp * (p.effortScale || 1), jugeable: t.effortPhase !== 'easing' && t.effortPhase !== 'relief', monte: t.effortPhase === 'easing' }; };
 
   let prec = performance.now();
   function tic() {
@@ -271,7 +271,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
   }
 
   const texte = (el: HTMLElement, t: string) => { if (el.textContent !== t) el.textContent = t; };
-  const H = { phase: $('.phase'), ordre: $('.ordre'), recit: $('.recit'), total: $('.total'), droite: $('.bordd'), w: $('.watts b'), cw: $('.watts span'), c: $('.cadence b'), cc: $('.cadence span') };
+  const H = { phase: $('.phase'), ordre: $('.ordre'), recit: $('.recit'), total: $('.total'), retard: $('.retard'), vit: $('.vit'), droite: $('.bordd'), w: $('.watts b'), cw: $('.watts span'), c: $('.cadence b'), cc: $('.cadence span') };
   function hud() {
     if (!V) return;
     const s = V.s, e = etape(s), k = e.sg.k, m = mesure(), ev = evaluer(e, m), t = bridge.getTelemetry(), now = performance.now(), rapide = vitesse > 1, sprint = !!e.p.sprint;
@@ -283,7 +283,11 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     const iris = k === 'croisiere' && !!V.irisTxt && s.t < V.irisFin; H.recit.classList.toggle('iris', iris || relief);
     texte(H.recit, relief ? 'La résistance s’allège pour t’aider.' : iris ? V.irisTxt : k === 'croisiere' ? `Cap sur ${nomPlanete(save, V.p)}.` : RECIT[k]);
     texte(H.w, String(Math.round(m.watts)));
-    texte(H.cw, sprint ? `vise ${Math.round(e.cible * m.ftp)} watts` : t.effortPhase === 'easing' && !rapide ? 'watts, ça monte' : `watts sur ${Math.round(e.cible * m.ftp)}`);
+    const max = e.cible * m.ftp, perdus = (V.perdus = (m.monte && !rapide) || V.pause || e.dans < CFG.vitesse.graceSec ? 0 : surplus(s.wl ?? m.watts, max)), lent = (s.v ?? 1) < .97;
+    vol.classList.toggle('lent', lent); vol.classList.toggle('exces', perdus > 0);
+    texte(H.cw, m.monte && !rapide ? 'watts, ça monte' : perdus ? `${Math.round(perdus)} watts perdus` : lent ? `ralenti, vise ${Math.round(max)} W` : `vitesse max à ${Math.round(max)} W`);
+    H.vit.style.setProperty('--w', clamp(m.watts / max, 0, 1).toFixed(3)); H.vit.style.setProperty('--s', (perdus ? clamp(m.watts / max - 1, 0, .3) / .3 : 0).toFixed(3));
+    texte(H.retard, (s.retard ?? 0) >= 20 ? `+${mmss(s.retard ?? 0)}` : '');
     texte(H.c, m.cadence > 0 ? String(Math.round(m.cadence)) : '–'); texte(H.cc, 'tours/min');
     texte(H.total, mmss(resteTotal(s)));
     const dr = RES.map((r) => (s.gains[r] >= 1 ? res(r, s.gains[r]) : '')).join('') + `<span class="mult">Endurance ×${virgule(CFG.multi(s.ts))}</span>`; if (H.droite.innerHTML !== dr) H.droite.innerHTML = dr;
@@ -347,7 +351,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
     if (ecran === 'arrivee') f = { vue: 'arrivee' };
     if (V) {
       const e = etape(V.s), k = e.sg.k === 'reprise' || e.sg.k === 'recup' ? 'croisiere' : e.sg.k;
-      f = { vue: 'vol', w: V.w / mesure().ftp, k, q: V.q, z: V.pause || e.dans < CFG.graceSec ? 0 : V.z, chaud: k === 'chauffe' ? V.q : 1, sprint: !!e.p.sprint, dist: V.dist, arr: 1 - resteTotal(V.s) / somme(V.s.plan), marche: !V.pause && !bridge.isPaused(), bas: port ? basSim + Ha * .3 : Math.max(basSim, Ha * .4), haut: port ? 130 : 60, depart: V.depart };
+      f = { vue: 'vol', w: V.w / mesure().ftp, vit: V.s.v ?? 1, surplus: clamp(V.perdus / (e.cible * mesure().ftp) / .2, 0, 1), k, q: V.q, z: V.pause || e.dans < CFG.graceSec ? 0 : V.z, chaud: k === 'chauffe' ? V.q : 1, sprint: !!e.p.sprint, dist: V.dist, arr: 1 - resteTotal(V.s) / somme(V.s.plan), marche: !V.pause && !bridge.isPaused(), bas: port ? basSim + Ha * .3 : Math.max(basSim, Ha * .4), haut: port ? 130 : 60, depart: V.depart };
     }
     rendu.image(f, dt);
   }

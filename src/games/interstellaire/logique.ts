@@ -139,7 +139,7 @@ export const anomalieDuJour = (p: Planete, jour = jourLocal()) => { const d = PL
 /* ===== SAUVEGARDE ===== */
 export interface Visite { dec: number; n: number; date: number; nom?: string; frag?: number }
 export interface Sortie { pid: string; date: number; sec: number; kJ: number; moy: number; fini: boolean; gains: Stock }
-export interface Seance { pid: string; prof: ProfilId; ano: boolean; plan: Segment[]; i: number; st: number; t: number; ts: number; gains: Stock; banque: Stock; kJ: number; zone: number; juge: number; trouv: number; maj: number; tBanque: number; kJBanque: number; rst?: number; jid?: number | null }
+export interface Seance { pid: string; prof: ProfilId; ano: boolean; plan: Segment[]; i: number; st: number; t: number; ts: number; gains: Stock; banque: Stock; kJ: number; zone: number; juge: number; trouv: number; maj: number; tBanque: number; kJBanque: number; rst?: number; jid?: number | null; /** vitesse 0 à 1, watts lissés, retard total et part pas encore ajoutée à la route (s) */ v?: number; wl?: number; retard?: number; dette?: number }
 export interface Save { v: 1; res: Stock; mod: Record<ModuleId, number>; vus: Record<string, Visite>; balises: Record<string, Seance>; journal: Sortie[]; stats: { sec: number; kJ: number; sorties: number }; frag: number; pente: number }
 
 const vide = (): Stock => ({ plasma: 0, minerai: 0, donnees: 0 });
@@ -191,7 +191,29 @@ export function etape(s: Seance): Etape {
   const p = sg.steps[idx];
   return { sg, p, idx, dans: x, reste: p.d - x, cible: lerp(p.p0, p.p1, clamp(x / p.d, 0, 1)) };
 }
-export const resteTotal = (s: Seance) => somme(s.plan.slice(s.i)) - s.st;
+export const resteTotal = (s: Seance) => somme(s.plan.slice(s.i)) - s.st + (s.dette ?? 0);
+
+/** Part de la vitesse max : 1 tant qu'on est dans la tolérance, puis baisse continue. */
+export const vitesseVisee = (watts: number, cible: number) => clamp(watts / Math.max(1, cible) / (1 - CFG.vitesse.tolerance), CFG.vitesse.mini, 1);
+/** Watts au-dessus du max, sans effet sur le voyage. Le petit bruit du capteur est ignoré. */
+export const surplus = (watts: number, cible: number) => (watts > cible * (1 + CFG.vitesse.surplus) ? watts - cible : 0);
+/** Un palier plus dur vient de commencer : on laisse le temps à la résistance d'arriver. */
+function palierNeuf(s: Seance, e: Etape): boolean {
+  if (e.dans >= CFG.vitesse.graceSec) return false;
+  const avant = e.idx ? e.sg.steps[e.idx - 1] : s.plan[s.i - 1]?.steps.at(-1);
+  return !avant || Math.abs(avant.p1 - e.p.p0) > 0.03;
+}
+/** Met à jour la vitesse. Le retard rallonge la croisière en cours ou la prochaine, jamais un intervalle. */
+function ralentir(s: Seance, e: Etape, dt: number, m: Mesure): number {
+  const c = CFG.vitesse, cible = e.cible * m.ftp;
+  s.wl = lerp(m.watts, s.wl ?? m.watts, Math.exp(-dt / c.lissageSec));
+  const vise = m.monte || palierNeuf(s, e) ? 1 : vitesseVisee(s.wl, cible);
+  s.v = lerp(vise, s.v ?? 1, Math.exp(-dt / 2)); if (s.v > 0.995) s.v = 1;
+  const perdu = (1 - s.v) * dt; s.retard = (s.retard ?? 0) + perdu; s.dette = (s.dette ?? 0) + perdu;
+  // la dernière croisière précède toujours l'approche ; ensuite, seule l'approche peut s'allonger
+  if (s.dette > 0 && (e.sg.k === 'croisiere' || e.sg.k === 'approche')) { e.p.d += s.dette; e.sg.d += s.dette; s.dette = 0; }
+  return s.v;
+}
 
 export interface Mesure {
   watts: number;
@@ -202,6 +224,8 @@ export interface Mesure {
   ftp: number;
   /** false pendant la montée progressive ou le relâchement : on ne juge pas */
   jugeable: boolean;
+  /** true pendant la montée progressive : les watts manquent sans que ce soit le cycliste */
+  monte: boolean;
 }
 export interface Avis { z: -1 | 0 | 1; axe: 'cad' | 'w'; lo: number; hi: number }
 /** Bande visée et position du cycliste. Les watts ne sont jugés que dans les sprints. */
@@ -227,15 +251,15 @@ export type Evenement =
   | { t: 'palier'; e: Etape };
 /** Avance d'un petit pas (≤ 0,5 s). Renvoie true à l'arrivée. */
 export function avancer(s: Seance, dt: number, m: Mesure, soute: number, emettre?: (ev: Evenement) => void): boolean {
-  const e = etape(s), ev = evaluer(e, m), mult = CFG.multi(s.ts) * (1 + CFG.bonusSoute * soute), { k } = e.sg;
-  s.t += dt; s.ts += dt; s.st += dt; s.kJ += (m.watts * dt) / 1000;
-  s.gains.plasma += (CFG.plasmaParMin * clamp(m.watts / m.ftp, 0, 1.2) * mult * (ev.z ? CFG.horsZone : 1) * dt) / 60;
+  const e = etape(s), v = ralentir(s, e, dt, m), ev = evaluer(e, m), mult = CFG.multi(s.ts) * (1 + CFG.bonusSoute * soute), { k } = e.sg;
+  s.t += dt; s.ts += dt * v; s.st += dt; s.kJ += (m.watts * dt) / 1000;
+  s.gains.plasma += (CFG.plasmaParMin * clamp(m.watts / m.ftp, 0, e.cible) * mult * (ev.z ? CFG.horsZone : 1) * dt) / 60;
   if (e.dans > CFG.graceSec && m.jugeable) {
     s.juge += dt; e.sg.tot += dt;
     if (!ev.z) { s.zone += dt; e.sg.ok += dt; }
   }
   if (k === 'croisiere' && !ev.z) {
-    s.trouv += dt;
+    s.trouv += dt * v;
     if (s.trouv >= CFG.trouvailleSec) {
       s.trouv = 0;
       const r: Ressource = hash(s.pid + Math.round(s.t)) % 3 ? 'minerai' : 'donnees', n = 4 * mult;

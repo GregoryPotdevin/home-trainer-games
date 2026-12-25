@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import { CFG, PROFILS, SECTEURS, type ProfilId } from '../src/games/interstellaire/config.ts';
 import { demanderEffort } from '../src/games/interstellaire/effort.ts';
 import {
-  PLANETES, SAVE0, ajusterPente, arriver, avancer, creerSeance, encaisser, etape, evaluer, genererPlan, nettoyerSave, pctGalaxie, reprendre, resteTotal, somme,
+  PLANETES, SAVE0, ajusterPente, arriver, avancer, creerSeance, encaisser, etape, evaluer, genererPlan, nettoyerSave, pctGalaxie, reprendre, resteTotal, somme, surplus,
   type Mesure, type Seance,
 } from '../src/games/interstellaire/logique.ts';
 
 const FTP = 200;
 const suivre = (s: Seance): Mesure => {
   const e = etape(s);
-  return { watts: e.cible * FTP, cadence: e.p.cad ?? 86, reference: 86, ftp: FTP, jugeable: true };
+  return { watts: e.cible * FTP, cadence: e.p.cad ?? 86, reference: 86, ftp: FTP, jugeable: true, monte: false };
 };
 const voler = (s: Seance, secondes = Infinity, m = suivre): boolean => {
   for (let t = 0; t < secondes; t += 0.5) if (avancer(s, 0.5, m(s), 0)) return true;
@@ -48,7 +48,7 @@ test('une balise garde les gains et réchauffe après une vraie coupure', () => 
   const tard = reprendre(relu, relu.maj + 3_600_000); assert.equal(tard.plan[tard.i].k, 'reprise'); assert.ok(voler(tard));
 });
 test('en puissance imposée, on juge la cadence ; dans un sprint, les watts', () => {
-  const e = etape(creerSeance(SAVE0(), PLANETES[0])), m: Mesure = { watts: 20, cadence: 88, reference: 88, ftp: FTP, jugeable: true };
+  const e = etape(creerSeance(SAVE0(), PLANETES[0])), m: Mesure = { watts: 20, cadence: 88, reference: 88, ftp: FTP, jugeable: true, monte: false };
   assert.equal(evaluer(e, m).z, 0); assert.equal(evaluer(e, { ...m, cadence: 45 }).z, -1); assert.equal(evaluer(e, { ...m, cadence: 0 }).z, 0, 'capteur sans cadence');
   const sp = { ...e, p: { ...e.p, sprint: 1 }, cible: 1.15 };
   assert.equal(evaluer(sp, m).z, -1); assert.equal(evaluer(sp, { ...m, watts: 260 }).z, 0);
@@ -66,4 +66,33 @@ test('la pente des sprints reste dans ses bornes', () => {
 });
 test('une sauvegarde abîmée ne casse rien', () => {
   for (const x of [null, 3, 'x', {}, { res: 1, vus: [], balises: { s0p0: { plan: [{}], i: 0 } }, journal: [null] }]) assert.equal(nettoyerSave(x).v, 1);
+});
+
+/** Vole tout le trajet à une part donnée de la cible. */
+const aPart = (part: number, mod = SAVE0().mod) => {
+  const sv = SAVE0(); sv.mod = mod; const s = creerSeance(sv, PLANETES[0]), intervalles = s.plan.filter((x) => !['croisiere', 'approche'].includes(x.k)).map((x) => x.d);
+  let t = 0; while (!avancer(s, 0.5, { ...suivre(s), watts: suivre(s).watts * part }, 0)) t += 0.5;
+  return { s, t: t + 0.5, fin: s.plan.filter((x) => !['croisiere', 'approche'].includes(x.k)).map((x) => x.d), intervalles };
+};
+test('au-dessus du max : même durée, mêmes gains, surplus visible', () => {
+  const a = aPart(1), b = aPart(1.4);
+  assert.equal(b.t, a.t); assert.equal(a.t, 1200); assert.ok(Math.abs(b.s.gains.plasma - a.s.gains.plasma) < 0.01);
+  assert.equal(surplus(280, 200), 80); assert.equal(surplus(206, 200), 0);
+});
+test('dans la tolérance : aucun effet sur la durée', () => {
+  const a = aPart(0.92); assert.equal(a.t, 1200); assert.equal(a.s.retard, 0);
+});
+test('20 % en dessous : le trajet s’allonge, sans rallonger les intervalles', () => {
+  const a = aPart(0.8), b = aPart(1); assert.ok(a.t > 1290 && a.t < 1400, String(a.t));
+  assert.ok(Math.abs(a.t - 1200 - a.s.retard!) < 1.5); assert.deepEqual(a.fin, a.intervalles);
+  assert.ok(a.s.gains.plasma <= b.s.gains.plasma, 'ralentir ne rapporte pas plus');
+});
+test('le ralentissement est progressif, et la montée en résistance ne coûte rien', () => {
+  const s = creerSeance(SAVE0(), PLANETES[0]); voler(s, 60); let v = s.v!;
+  for (let i = 0; i < 60; i++) { avancer(s, 0.5, { ...suivre(s), watts: 40 }, 0); assert.ok(v - s.v! < 0.16 && s.v! <= v + 1e-9); v = s.v!; }
+  assert.ok(v < 0.6 && v >= CFG.vitesse.mini);
+  const m = creerSeance(SAVE0(), PLANETES[0]); voler(m, 30, (x) => ({ ...suivre(x), watts: 20, monte: true })); assert.equal(m.retard, 0);
+});
+test('les améliorations ne changent pas le max', () => {
+  const a = aPart(0.8), b = aPart(0.8, { reacteur: 4, bouclier: 3, scanner: 3, soute: 3, labo: 2 }); assert.equal(a.t, b.t);
 });

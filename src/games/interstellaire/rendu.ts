@@ -5,7 +5,7 @@ import { construireVaisseau } from './vaisseau.ts';
 import { TYPES, clamp, lerp, rng, type Phase, type Planete } from './logique.ts';
 
 type Mods = Record<ModuleId, number>;
-export interface Vue { vue: 'vol' | 'carte' | 'hangar' | 'arrivee'; w?: number; k?: Phase | ''; q?: number; z?: number; chaud?: number; sprint?: boolean; dist?: number; arr?: number; marche?: boolean; bas?: number; droite?: number; haut?: number; depart?: boolean; focus?: number }
+export interface Vue { vue: 'vol' | 'carte' | 'hangar' | 'arrivee'; w?: number; vit?: number; surplus?: number; k?: Phase | ''; q?: number; z?: number; chaud?: number; sprint?: boolean; dist?: number; arr?: number; marche?: boolean; bas?: number; droite?: number; haut?: number; depart?: boolean; focus?: number }
 export type Rendu = ReturnType<typeof creerRendu>;
 const brute = (h: string) => new THREE.Color().setStyle(h, THREE.LinearSRGBColorSpace);
 
@@ -102,6 +102,8 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
   const bulle = new THREE.Mesh(new THREE.SphereGeometry(2.6, 40, 24), new THREE.ShaderMaterial({ uniforms: uB, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec3 n,v;varying vec3 p;void main(){p=position;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}`, fragmentShader: `varying vec3 n,v,p;uniform vec3 uC;uniform float uA,uT;void main(){float f=pow(1.-abs(dot(n,v)),2.4);float g=.5+.5*sin(p.y*9.+uT*5.);gl_FragColor=vec4(uC*(f*1.1+g*f*.5)*uA,1.);}` })); bulle.scale.set(1, .72, 1.25); nef.add(bulle);
   function vaisseau(mod: Mods) { const k = JSON.stringify(mod); if (k === cleShip) return; cleShip = k; if (ship) { nef.remove(ship); liberer(ship); } ship = construireVaisseau(mod, env.texture, halo()); nef.add(ship); }
 
+  const vapeur = Array.from({ length: 14 }, () => { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: fumee(), color: '#ffd9c4', transparent: true, depthWrite: false })); b.visible = false; nef.add(b); return b; });
+
   // astéroïdes
   const roches = [0, 1, 2].map(k => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + .28 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.y * 2.7 + k) + .2 * Math.sin(v.z * 5.3 + k * 4) + .1 * Math.sin(v.x * 9 + v.y * 8); v.multiplyScalar(n); p.setXYZ(i, v.x, v.y * .8, v.z); } g.computeVertexNormals(); const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: ['#9a7a62', '#7d6a5f', '#b08d6a'][k], roughness: .95, flatShading: true }), 46); m.frustumCulled = false; S.add(m); return m; });
   const rr = rng('roches'), ast = roches.flatMap((m) => Array.from({ length: 46 }, (_, i) => { const a = rr() * 6.283, d = 5.5 + Math.pow(rr(), .8) * 38; return { m, i, x: Math.cos(a) * d, y: Math.sin(a) * d * .75, z: rr() * 240, s: .35 + Math.pow(rr(), 3) * 3.4 * Math.min(1, d / 14), r: [rr() * 6, rr() * 6], v: rr.r(-.7, .7) }; }));
@@ -135,7 +137,7 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
   function vignette(p: Planete, inconnu: boolean) { const k = p.id + inconnu; if (vg[k]) return vg[k]; const m = meshPlanete(p, inconnu, 64); m.rotation.x = .25; vS.add(m); vC.position.z = p.anneaux ? 8.4 : 4.6; R.setRenderTarget(vRT); R.setClearColor(0, 0); R.clear(); R.render(vS, vC); const n = 176, b = new Uint8Array(n * n * 4); R.readRenderTargetPixels(vRT, 0, 0, n, n, b); R.setRenderTarget(null); vS.remove(m); liberer(m); const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d')!, im = x.createImageData(n, n); for (let y = 0; y < n; y++)for (let i = 0; i < n; i++) { const s = ((n - 1 - y) * n + i) * 4, d = (y * n + i) * 4, al = b[s + 3]; im.data[d] = b[s]; im.data[d + 1] = b[s + 1]; im.data[d + 2] = b[s + 2]; const lu = Math.max(b[s], b[s + 1], b[s + 2]); im.data[d + 3] = al > 200 ? 255 : Math.max(al, Math.min(255, lu * 1.2)); } x.putImageData(im, 0, 0); return vg[k] = c.toDataURL(); }
 
   /* ----- état lissé ----- */
-  const A = { v: 0, w: 0, ast: 0, pir: 0, neb: 0, quai: 0, hyp: 0, tun: 0, fro: 0, ano: 0, app: 0, dos: 0, dist: 0, bou: 0, tir: 0, ch: 0, orb: 0, fov: 55, sec: 0 };
+  const A = { v: 0, w: 0, ast: 0, pir: 0, neb: 0, quai: 0, hyp: 0, tun: 0, fro: 0, ano: 0, app: 0, dos: 0, dist: 0, bou: 0, tir: 0, sur: 0, ch: 0, orb: 0, fov: 55, sec: 0 };
   const vers = (k: keyof typeof A, cible: number, vit: number, dt: number) => { A[k] += (cible - A[k]) * (1 - Math.exp(-vit * dt)); return A[k]; };
   let W = 0, H = 0, T = 0, angle = 3, lent = 0; const look = new THREE.Vector3(), pos = new THREE.Vector3(), wL = new THREE.Vector3(), wP = new THREE.Vector3(); let vuePrec = ''; const hote = canvas.parentElement!;
   function taille() { const w = hote.clientWidth, h = hote.clientHeight; if (w && h && (w !== W || h !== H)) { W = w; H = h; R.setSize(w, h, false); cam.aspect = w / h; } }
@@ -145,7 +147,7 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
     if (dt > .034) { if (++lent > 60 && ratio <= .65) { sol.castShadow = false; lent = 0; } else if (lent > 60) { ratio = Math.max(.65, ratio * .82); R.setPixelRatio(ratio); lent = 0; } } else if (lent > 0) lent--;
     const vol = f.vue === 'vol', k = vol ? f.k : '', q01 = f.q ?? 0, on = (b: boolean) => (b ? 1 : 0);
     const w = vers('w', vol ? f.w ?? 0 : f.vue === 'hangar' ? .35 : .4, 2.2, dt), quai = on(k === 'chauffe');
-    vers('v', !vol ? .12 : !f.marche ? .04 : k === 'chauffe' ? 0 : k === 'saut' ? 6 : k === 'approche' ? .7 * (1 - q01 * .8) : .35 + 1.7 * w, k === 'saut' ? 1.2 : 1.6, dt);
+    vers('v', !vol ? .12 : !f.marche ? .04 : k === 'chauffe' ? 0 : k === 'saut' ? 6 : k === 'approche' ? .7 * (1 - q01 * .8) : (.35 + 1.7 * Math.min(w, 1.2)) * (.25 + .75 * (f.vit ?? 1)), k === 'saut' ? 1.2 : 1.6, dt);
     vers('ast', on(k === 'asteroides'), .8, dt); vers('pir', on(k === 'pirates'), .9, dt); vers('neb', on(k === 'nebuleuse'), .7, dt); vers('quai', quai, 1.5, dt); vers('hyp', on(k === 'hyper'), 1, dt); vers('tun', on(k === 'saut'), 1.4, dt); vers('fro', on(k === 'fronde'), .7, dt); vers('ano', on(k === 'anomalie'), .8, dt); vers('app', on(k === 'approche'), .5, dt); vers('dos', on(k === 'pirates'), .9, dt); vers('dist', vol ? f.dist || 0 : 0, .9, dt); vers('ch', f.chaud || 0, 2, dt);
     vers('bou', vol && f.z && (k === 'asteroides' || (k === 'pirates' && f.sprint)) ? 1 : k === 'nebuleuse' ? .35 : 0, 4, dt);
     A.orb += A.v * dt * 26; uE.uD.value = A.orb; uE.uL.value = .25 + A.v * A.v * (calme ? .5 : 2.2); uE.uA.value = vol ? 1 - A.quai * .8 : .35;
@@ -159,6 +161,9 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
     const vib = calme ? 0 : (A.bou * .05 + A.hyp * q01 * .025 + (w > 1 && vol ? .015 : 0)); nef.position.x += (Math.random() - .5) * vib; nef.position.y += (Math.random() - .5) * vib;
     if (ship) { const eclat = 2.2 / (1.2 + Math.sqrt(ship.userData.flammes.length / 2)); for (const m of ship.userData.flammes as (THREE.Mesh<THREE.ConeGeometry, THREE.ShaderMaterial> | THREE.Sprite)[]) { const pw = vol && !f.marche ? .12 : w, kk = m.userData.k; if (m instanceof THREE.Sprite) { m.scale.setScalar(kk * (.7 + pw * 1.7 + (calme ? 0 : Math.random() * .12))); m.material.opacity = (.25 + .6 * Math.min(1, pw)) * eclat; } else { m.scale.set(1, .4 + pw * 2.9 * kk + A.tun * 2, 1); m.material.uniforms.uP.value = pw * eclat; m.material.uniforms.uT.value = T; const c = m.material.uniforms.uC.value; const h = clamp((pw - .8) * 2.5, 0, 1) + A.tun; c.setRGB(lerp(1, .25, Math.min(1, h)), lerp(.36, .85, Math.min(1, h)), lerp(.14, .9, Math.min(1, h))); } } if (ship.userData.parabole) ship.userData.parabole.rotation.y = Math.sin(T * .4) * 1.2; }
     uB.uA.value = A.bou * (.7 + .3 * Math.sin(T * 22)); uB.uT.value = T; if (f.z) uB.uC.value.setRGB(1, .42, .25); else uB.uC.value.setRGB(.35, .9, .8);
+
+    // surplus de watts : la chaleur part en vapeur par les évents, sans pousser le vaisseau
+    vers('sur', f.surplus || 0, 2.5, dt); vapeur.forEach((b, i) => { b.visible = A.sur > .03 && vol; if (!b.visible) return; const q = (T * 1.5 + i / vapeur.length * 2) % 1, s = i % 2 ? 1 : -1; b.position.set(s * (.55 + q * 2.1), .3 + q * 1.5, .3 + q * 2.4 + (i % 3) * .2); b.scale.setScalar(.35 + q * 1.7); b.material.opacity = A.sur * .75 * (1 - q) * Math.min(1, q * 8); });
 
     // astéroïdes
     roches.forEach(m => { m.visible = A.ast > .02; }); if (A.ast > .02) { gA += A.v * dt * 17; for (const a of ast) { const z = -215 + (a.z + gA) % 240; O.position.set(a.x, a.y, z); O.rotation.set(a.r[0] + T * a.v, a.r[1] + T * a.v * .6, 0); O.scale.setScalar(a.s * A.ast * clamp((z + 215) / 40, 0, 1)); O.updateMatrix(); a.m.setMatrixAt(a.i, O.matrix); } roches.forEach(m => { m.instanceMatrix.needsUpdate = true; }); }

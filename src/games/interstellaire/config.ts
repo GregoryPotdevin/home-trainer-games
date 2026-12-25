@@ -9,6 +9,8 @@ export const CFG = {
   sprintMini: 0.92,           // part des watts visés qui compte comme un sprint tenu
   pente: { depart: 3, min: 0, max: 8 }, // sprints : pente ajustée toute seule, sans changer de vitesse
   tolCadence: 6,              // tours/min de part et d'autre
+  // Vitesse : le max suit la cible de la phase. Au-dessus, les watts sont perdus ; en dessous, le trajet s'allonge
+  vitesse: { tolerance: 0.1, mini: 0.35, lissageSec: 4, surplus: 0.05, graceSec: 8 },
   graceSec: 5,                // début de palier non jugé
   parfait: 0.75, reussi: 0.40,// part du temps dans la zone
   pauseSec: 2,                // arrêt du pédalage avant la pause automatique
