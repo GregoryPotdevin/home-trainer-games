@@ -166,8 +166,9 @@ void main(){
     float as_ = abs(s);
     float larg = 0.28 + as_ * 0.05;
     float cisaille = 0.65 + 0.35 * n2(vec2(as_ * 0.7 - uTemps * 9.0, 2.0));
-    float j = exp(-dj * dj / (larg * larg)) * smoothstep(2.4, 6.0, as_) * exp(-as_ * 0.11) * cisaille;
-    vec3 cj = mix(vec3(0.65, 0.8, 1.0), uCoul, 0.25);
+    float q = dj * dj / (larg * larg);
+    float j = (exp(-q * 9.0) * 1.3 + exp(-q) * 0.3) * smoothstep(2.4, 6.0, as_) * exp(-as_ * 0.11) * cisaille;
+    vec3 cj = mix(vec3(0.45, 0.68, 1.0), uCoul, 0.15);
     if (tj > 0.0) col += cj * j * uJets * 1.5;
   }
   gl_FragColor = vec4(col, 1.0 - ombre * (1.0 - clamp(max(col.r, col.g), 0.0, 1.0)));
