@@ -1,6 +1,7 @@
 import type { GameId, GameModule } from '../core/types';
 import { aeroglideGame } from './aeroglide';
 import { bouleANeigeGame } from './bouleaneige';
+import { desertGame } from './desert';
 import { etoileNoelGame } from './etoilenoel';
 import { hypertubeGame } from './hypertube';
 import { pedalTrisGame } from './pedaltris';
@@ -29,6 +30,7 @@ export const GAMES: GameModule[] = [
   etoileNoelGame,
   bouleANeigeGame,
   santaRushGame,
+  desertGame,
 ];
 
 export function getGameById(id: GameId): GameModule | undefined {
