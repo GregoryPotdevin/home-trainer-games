@@ -386,7 +386,7 @@ export function GameViewport({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button type="button" className={linkLost ? 'btn' : 'btn btn-primary'} onClick={() => setPaused(false)}>
+              <button type="button" className={linkLost ? 'btn' : 'btn btn-primary'} onClick={() => { if (linkLost) setShowSimBar(true); setPaused(false); }}>
                 <Play size={16} /> {linkLost ? 'Continuer en simulation' : 'Reprendre'}
               </button>
               {fullscreen.supported && (
