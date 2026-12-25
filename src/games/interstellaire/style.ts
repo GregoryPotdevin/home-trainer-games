@@ -96,7 +96,7 @@ section{position:absolute;inset:0;display:none}
 .profil{position:absolute;left:0;bottom:var(--basc);width:100%;height:30px}
 .toast{position:absolute;left:50%;top:52%;transform:translate(-50%,8px);font-size:clamp(18px,5cqh,30px);font-weight:750;display:flex;gap:9px;align-items:center;white-space:nowrap;opacity:0;transition:opacity .3s,transform .3s;text-shadow:0 1px 10px #04100f,0 0 4px #04100f}.toast.on{opacity:1;transform:translate(-50%,0)}.toast svg{width:1.2em;height:1.2em;flex:none}
 
-.pause{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:var(--haut) 22px var(--bas);background:radial-gradient(#061416e0,#06141690)}.pause[hidden]{display:none}
+.pause{position:absolute;inset:0;z-index:6;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:var(--haut) 22px var(--bas);background:radial-gradient(#061416e0,#06141690)}.pause[hidden]{display:none}.pause.sous{visibility:hidden}
 .pause h2{font-size:clamp(44px,15cqmin,110px)}.pause p{font-size:clamp(17px,4.4cqmin,24px);line-height:1.3;max-width:30em}.pause div{display:flex;flex-wrap:wrap;gap:8px 26px;justify-content:center;align-items:center}
 .jeu:has(.pause:not([hidden])) .vol :is(.consigne,.mes,.cadran,.toast,.demo){visibility:hidden}
 

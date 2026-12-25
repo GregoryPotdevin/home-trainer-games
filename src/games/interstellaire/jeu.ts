@@ -17,7 +17,7 @@ import saira from './saira.woff2?url';
 type Ecran = 'carte' | 'vaisseau' | 'carnet' | 'vol' | 'arrivee';
 type Pause = null | 'attente' | 'auto' | 'perdu';
 interface Vol {
-  s: Seance; p: Planete; pause: Pause; w: number; cad: number; ref: number; z: -1 | 0 | 1; cle: string; tz: number; bas: number; dist: number; q: number; perdus: number;
+  s: Seance; p: Planete; pause: Pause; w: number; cad: number; ref: number; z: -1 | 0 | 1; cle: string; tz: number; bas: number; dist: number; q: number; perdus: number; /** le socle a affiché sa fenêtre de reconnexion */ socle: boolean;
   saveT: number; bip: number; iris: number; irisN: number; irisTxt: string; irisFin: number; depart: boolean; sprint: [number, number, number];
 }
 
@@ -206,7 +206,7 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
   function partir(p: Planete, bal: Seance | null, prof: ProfilId) {
     Son.init(); if (!bal) delete save.balises[p.id];
     const s = bal ? reprendre(bal) : creerSeance(save, p, prof), t = bridge.getTelemetry();
-    V = { s, p, pause: 'attente', w: 0, cad: t.cadence, ref: t.cadence || 85, z: 0, cle: '', tz: 0, bas: 0, dist: .3, q: 0, perdus: 0, saveT: 0, bip: -1, iris: 40, irisN: hash(p.id + s.t), irisTxt: '', irisFin: 0, depart: s.i > 0, sprint: [0, 0, 0] };
+    V = { s, p, pause: 'attente', w: 0, cad: t.cadence, ref: t.cadence || 85, z: 0, cle: '', tz: 0, bas: 0, dist: .3, q: 0, perdus: 0, socle: false, saveT: 0, bip: -1, iris: 40, irisN: hash(p.id + s.t), irisTxt: '', irisFin: 0, depart: s.i > 0, sprint: [0, 0, 0] };
     vitesse = 1; majDemo(); rendu?.ciel(p.si); rendu?.destination(p, !save.vus[p.id]); aller('vol'); dessinerPause(); hud();
   }
   let minuteur = 0;
@@ -230,6 +230,14 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
   }
   const mesure = (): Mesure => { const t = bridge.getTelemetry(), p = bridge.getProfile(); return { watts: V?.w ?? t.power, cadence: V?.cad ?? t.cadence, reference: V?.ref ?? 85, ftp: p.ftp * (p.effortScale || 1), jugeable: t.effortPhase !== 'easing' && t.effortPhase !== 'relief', monte: t.effortPhase === 'easing' }; };
 
+  /** Passe du vrai home trainer à la simulation, ou l'inverse, sans jamais mélanger les deux sauvegardes. */
+  function changerSource(n: typeof source) {
+    if (!V) return; garder(); const { p, s } = V; source = n; charger(lire()); vitesse = 1; majDemo();
+    if (n === 'simulator') { V.pause = 'attente'; V.socle = false; dessinerPause(); return; } // « Continuer en simulation » : même trajet, partie de démo
+    V = null; $('.pause').hidden = true;
+    if (destOuverte(save, p)) partir(p, save.balises[p.id] ?? null, s.prof); else aller('carte');
+  }
+
   let prec = performance.now();
   function tic() {
     const now = performance.now(), dr = Math.min((now - prec) / 1000, 2); prec = now;
@@ -240,12 +248,14 @@ export function monter(hote: HTMLElement, bridge: GameBridge): MountedGame {
       if (t.source !== source && ecran !== 'arrivee') { source = t.source; charger(lire()); aller('carte'); }
       return;
     }
+    if (source === 'bluetooth' && t.source !== source) { if (bridge.isPaused()) V.socle = true; else if (V.socle) changerSource(t.source); } else V.socle = false;
+    if (source === 'simulator' && t.source !== source) { changerSource(t.source); return; }
+    $('.pause').classList.toggle('sous', bridge.isPaused());
     const sim = source === 'simulator', rapide = sim && vitesse > 1, perdu = t.source !== source && !sim;
-    if (t.source !== source && sim) { source = t.source; } // un vrai home trainer arrive : la séance continue avec lui
+    if (perdu && V.pause !== 'perdu') { V.pause = 'perdu'; garder(); dessinerPause(); }
     if (bridge.isPaused() && !(V.pause === 'attente' || V.pause === 'perdu')) { Son.moteur(0, false); demanderEffort(bridge, V.pause ? null : etape(V.s), save.pente); return hud(); }
     V.w = t.power; V.cad = t.cadence;
     const roule = !perdu && !bridge.isPaused() && t.isPedaling;
-    if (perdu && V.pause !== 'perdu') { V.pause = 'perdu'; garder(); dessinerPause(); }
     if (V.pause) {
       if (roule) { V.pause = null; V.bas = 0; $('.pause').hidden = true; }
       else { Son.moteur(0, false); demanderEffort(bridge, null, 0); return hud(); }

@@ -2,7 +2,7 @@
 
 Jeux d'arcade et balades zen 3D WebGL (Three.js) contrôlés en temps réel par votre home trainer connecté en **Web Bluetooth FTMS** (calibré pour **Elite Direto XR-T**, compatible Wahoo, Tacx, Saris, etc.) — **100 % pilotés aux watts (% FTP + sprints)**, sans se soucier du RPM, avec **mode démo tactile & clavier** intégré pour tester sans vélo.
 
-## Jeux inclus (14 jeux 3D)
+## Jeux inclus (15 jeux 3D)
 
 ### Grand jeu
 - **Voyage interstellaire** (*FTL / Outer Wilds*) : 36 mondes à rejoindre, de 20 minutes à 2 heures. La distance est la durée de la séance : préchauffage, croisière, astéroïdes, hyperespace, corsaires et récupérations. Le jeu pilote la résistance en ERG, et en pente douce pour les sprints. Une balise garde la progression d'un trajet interrompu.
