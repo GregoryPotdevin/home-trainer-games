@@ -905,3 +905,152 @@
   color: var(--text-muted);
   text-transform: uppercase;
 }
+
+/* Accueil : onglets et grands jeux */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.hub-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg-surface);
+  border-radius: var(--radius-md);
+}
+
+.hub-tabs button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 600 1rem var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hub-tabs button[aria-pressed='true'] {
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+}
+
+.featured-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.featured-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.featured-card:disabled {
+  cursor: default;
+}
+
+.featured-card:focus-visible,
+.hub-tabs button:focus-visible {
+  outline: 3px solid var(--accent-info);
+  outline-offset: 2px;
+}
+
+.featured-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.featured-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.featured-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+
+.featured-title {
+  font-size: 1.4rem;
+  line-height: 1.15;
+}
+
+.featured-pitch {
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.featured-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: auto;
+}
+
+.featured-soon {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+@media (max-width: 700px) and (orientation: portrait) {
+  .hub-tabs {
+    width: 100%;
+  }
+
+  .hub-tabs button {
+    flex: 1;
+  }
+
+  .featured-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .featured-art {
+    aspect-ratio: 16 / 7;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .featured-art {
+    aspect-ratio: 16 / 6;
+  }
+
+  .featured-body {
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .featured-title {
+    font-size: 1.15rem;
+  }
+
+  .featured-pitch {
+    font-size: 0.9rem;
+  }
+}

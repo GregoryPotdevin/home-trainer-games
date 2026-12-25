@@ -1,3 +1,7 @@
+import type { EffortPhase, EffortRequest } from './effort';
+
+export type { EffortPhase, EffortRequest };
+
 export type GameId =
   | 'aeroglide'
   | 'wattbreaker'
@@ -11,7 +15,10 @@ export type GameId =
   | 'relicrun'
   | 'wattbastion'
   | 'skycourier'
-  | 'pedaltris';
+  | 'pedaltris'
+  | 'interstellaire'
+  | 'desert'
+  | 'trounoir';
 
 export type ResistanceMode = 'fixed' | 'dynamic';
 
@@ -28,6 +35,8 @@ export interface RiderProfile {
   fixedGrade: number;
   /** Multiplier for dynamic game resistance / grade feedback (0 = off, 0.5 = 50%, 1.0 = 100%) */
   resistanceScale: number;
+  /** Dosage personnel des efforts imposés par les grands jeux (1 = 100 %) */
+  effortScale: number;
   /** Master sound toggle */
   soundEnabled: boolean;
 }
@@ -53,6 +62,10 @@ export interface TelemetrySnapshot {
   isSurging: boolean;
   /** Current simulated road grade (%) sent to trainer */
   appliedGrade: number;
+  /** État du pilotage de la résistance (voir core/effort.ts) */
+  effortPhase: EffortPhase;
+  /** Watts imposés en mode ERG, null sinon */
+  ergWatts: number | null;
   /** Active telemetry source */
   source: 'bluetooth' | 'simulator';
   /** Connected BLE device name */
@@ -83,6 +96,8 @@ export interface GameBridge {
   getTelemetry: () => TelemetrySnapshot;
   getProfile: () => RiderProfile;
   setGrade: (gradePercent: number, windMps?: number) => void;
+  /** Effort voulu par le jeu. Le socle gère le départ, l'arrêt et les cadences trop basses. */
+  setEffort: (request: EffortRequest) => void;
   audio: SoundEngine;
   reportScore: (score: number, stats?: Record<string, number | string>) => void;
   exitToHub: () => void;

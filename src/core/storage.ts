@@ -11,6 +11,7 @@ export const DEFAULT_PROFILE: RiderProfile = {
   resistanceMode: 'fixed',
   fixedGrade: 0,
   resistanceScale: 0.4,
+  effortScale: 1,
   soundEnabled: true,
 };
 
@@ -40,6 +41,7 @@ export function loadProfile(): RiderProfile {
       resistanceMode: parsed.resistanceMode === 'dynamic' ? 'dynamic' : 'fixed',
       fixedGrade: clampNum(parsed.fixedGrade, -4, 12, DEFAULT_PROFILE.fixedGrade),
       resistanceScale: clampNum(parsed.resistanceScale, 0, 1.3, DEFAULT_PROFILE.resistanceScale),
+      effortScale: clampNum(parsed.effortScale, 0.6, 1.3, DEFAULT_PROFILE.effortScale),
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : DEFAULT_PROFILE.soundEnabled,
     };
   } catch {

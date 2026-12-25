@@ -1,5 +1,6 @@
 import { SmartTrainerBluetooth, isWebBluetoothSupported, type RawBleTelemetry } from './bluetooth';
 import { soundEngine } from './audio';
+import { EffortDirector, type EffortCommand, type EffortRequest } from './effort';
 import { loadProfile, saveProfile } from './storage';
 import type { ConnectionState, RiderProfile, TelemetrySnapshot } from './types';
 
@@ -44,9 +45,15 @@ class TrainerStore {
   // Rolling buffer for 0.8s fast power and user-selected smoothing window
   private powerHistory: PowerSample[] = [];
   private appliedGrade = 0;
-  private lastGradeSentAt = 0;
-  private lastSentGrade = 0;
-  private lastSentWind = 0;
+  private director = new EffortDirector();
+  /** Effort demandé par un grand jeu ; null = pente fixe ou relief des mini games */
+  private effort: EffortRequest | null = null;
+  private legacyGrade = this.profile.fixedGrade;
+  private hold = false;
+  private ergWatts: number | null = null;
+  private lastTickAt = 0;
+  private lastCommand = '';
+  private lastCommandAt = 0;
 
   private snapshot: TelemetrySnapshot;
   private simTimer: number | null = null;
@@ -64,7 +71,9 @@ class TrainerStore {
       if (this.connectionState !== 'connected') {
         // Smooth organic pedal oscillation in simulator mode
         const sprintBoost = now < this.simSprintUntil ? Math.round(this.profile.ftp * 0.55) : 0;
-        const target = Math.max(0, this.simTargetPower + sprintBoost);
+        // En ERG le vrai home trainer impose les watts : le simulateur fait pareil
+        const base = this.ergWatts !== null && this.simTargetPower >= 15 ? this.ergWatts : this.simTargetPower;
+        const target = Math.max(0, base + sprintBoost);
         const microRipple = target > 20 ? Math.sin(now * 0.006) * 3.5 : 0;
         this.simCurrentPower += (target + microRipple - this.simCurrentPower) * 0.28;
         this.recordPower(now, Math.max(0, this.simCurrentPower));
@@ -78,9 +87,48 @@ class TrainerStore {
         this.recordPower(now, this.blePower);
       }
 
+      this.driveResistance(now);
       this.snapshot = this.buildSnapshot(now);
       this.emit();
     }, 60);
+  }
+
+  private driveResistance(now: number): void {
+    const dt = Math.min(0.5, (now - (this.lastTickAt || now)) / 1000);
+    this.lastTickAt = now;
+    const tel = this.snapshot;
+    const command = this.director.update(dt, this.effort ?? { kind: 'slope', grade: this.legacyGrade }, {
+      cadence: tel.cadence,
+      power: tel.rawPower,
+      ftp: this.profile.ftp,
+      scale: this.profile.effortScale,
+      hold: this.hold,
+    });
+    this.ergWatts = command.op === 'erg' ? command.watts : null;
+    this.appliedGrade = command.op === 'slope' ? command.grade : 0;
+    this.send(command, now);
+  }
+
+  /** Une écriture toutes les 500 ms au plus ; le relâchement passe tout de suite. Rappel toutes les 8 s. */
+  private send(command: EffortCommand, now: number): void {
+    if (!this.supportsResistanceControl()) return;
+    const key = JSON.stringify(command);
+    const age = now - this.lastCommandAt;
+    if (key === this.lastCommand ? age < 8000 : command.op !== 'release' && age < 500) return;
+    this.lastCommand = key;
+    this.lastCommandAt = now;
+    if (command.op === 'erg') this.ble.setTargetPower(command.watts);
+    else if (command.op === 'slope') this.ble.setSimulationGrade(command.grade, 0);
+    else void this.ble.release();
+  }
+
+  public setEffort(request: EffortRequest): void {
+    this.effort = request;
+  }
+
+  /** Pause du jeu : résistance minimale. */
+  public setEffortHold(hold: boolean): void {
+    this.hold = hold;
   }
 
   private recordPower(now: number, watts: number): void {
@@ -138,6 +186,8 @@ class TrainerStore {
       zone: computeZone(ftpRatio),
       isSurging,
       appliedGrade: Math.round(this.appliedGrade * 10) / 10,
+      effortPhase: this.director.phase,
+      ergWatts: this.ergWatts,
       source: isBle ? 'bluetooth' : 'simulator',
       deviceName: isBle ? this.ble.deviceName : null,
       isPedaling: fastPower > 15 || cadence > 15,
@@ -195,7 +245,7 @@ class TrainerStore {
       prevFixed !== this.profile.fixedGrade ||
       prevScale !== this.profile.resistanceScale
     ) {
-      this.pushGradeImmediate(this.profile.fixedGrade, 0);
+      this.pushGradeImmediate(this.profile.fixedGrade);
     }
     this.emit();
   }
@@ -204,7 +254,7 @@ class TrainerStore {
     const clamped = Math.max(-4, Math.min(12, Math.round(gradePercent * 2) / 2));
     this.profile = { ...this.profile, fixedGrade: clamped };
     saveProfile(this.profile);
-    this.pushGradeImmediate(clamped, 0);
+    this.pushGradeImmediate(clamped);
     this.emit();
   }
 
@@ -215,19 +265,12 @@ class TrainerStore {
   public setResistanceMode(mode: RiderProfile['resistanceMode']): void {
     this.profile = { ...this.profile, resistanceMode: mode };
     saveProfile(this.profile);
-    this.pushGradeImmediate(this.profile.fixedGrade, 0);
+    this.pushGradeImmediate(this.profile.fixedGrade);
     this.emit();
   }
 
-  private pushGradeImmediate(gradePercent: number, windMps = 0): void {
-    const clamped = Math.max(-4, Math.min(12, gradePercent));
-    this.appliedGrade = clamped;
-    this.lastSentGrade = clamped;
-    this.lastSentWind = windMps;
-    this.lastGradeSentAt = performance.now();
-    if (this.connectionState === 'connected' && this.ble.supportsResistanceControl) {
-      this.ble.setSimulationGrade(clamped, windMps);
-    }
+  private pushGradeImmediate(gradePercent: number): void {
+    this.legacyGrade = Math.max(-4, Math.min(12, gradePercent));
   }
 
   // --- Simulator Controls ---
@@ -290,8 +333,10 @@ class TrainerStore {
       });
       this.connectionState = 'connected';
       this.statusMessage = `Connecté à ${name}`;
-      // Immediately apply user's fixed baseline grade (default 0% flat!)
-      this.pushGradeImmediate(this.profile.fixedGrade, 0);
+      // Résistance minimale jusqu'aux premiers tours de pédale
+      this.director.reset();
+      this.lastCommand = '';
+      this.pushGradeImmediate(this.profile.fixedGrade);
       this.emit();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur de connexion Bluetooth';
@@ -318,35 +363,20 @@ class TrainerStore {
   }
 
   /**
-   * Applies resistance to the Direto XR-T:
-   * - In 'fixed' mode (default): ignores game hills and holds profile.fixedGrade constantly.
-   * - In 'dynamic' mode: adds gently scaled game slopes on top of profile.fixedGrade.
+   * Pente demandée par un mini game :
+   * - mode 'fixed' (défaut) : ignorée, profile.fixedGrade s'applique ;
+   * - mode 'dynamic' : ajoutée à profile.fixedGrade.
    */
-  public setGrade(gradePercent: number, windMps = 0): void {
-    const isDynamic = this.profile.resistanceMode === 'dynamic';
-    const rawTarget = isDynamic
-      ? this.profile.fixedGrade + gradePercent * this.profile.resistanceScale
-      : this.profile.fixedGrade;
-    const targetGrade = Math.max(-4, Math.min(12, rawTarget));
-    const targetWind = isDynamic ? windMps * this.profile.resistanceScale : 0;
-    this.appliedGrade = targetGrade;
-
-    if (this.connectionState !== 'connected' || !this.ble.supportsResistanceControl) return;
-
-    const now = performance.now();
-    const gradeDelta = Math.abs(targetGrade - this.lastSentGrade);
-    const windDelta = Math.abs(targetWind - this.lastSentWind);
-
-    if (now - this.lastGradeSentAt >= 450 && (gradeDelta >= 0.35 || windDelta >= 1.5)) {
-      this.lastGradeSentAt = now;
-      this.lastSentGrade = targetGrade;
-      this.lastSentWind = targetWind;
-      this.ble.setSimulationGrade(targetGrade, targetWind);
-    }
+  public setGrade(gradePercent: number, _windMps = 0): void {
+    const extra = this.profile.resistanceMode === 'dynamic' ? gradePercent * this.profile.resistanceScale : 0;
+    this.pushGradeImmediate(this.profile.fixedGrade + extra);
   }
 
+  /** Sortie d'un jeu : retour à la pente fixe. */
   public resetResistance(): void {
-    this.pushGradeImmediate(this.profile.fixedGrade, 0);
+    this.effort = null;
+    this.hold = false;
+    this.pushGradeImmediate(this.profile.fixedGrade);
   }
 }
 

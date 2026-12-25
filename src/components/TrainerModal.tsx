@@ -192,7 +192,7 @@ export function TrainerModal({
           )}
 
           <p style={{ margin: '10px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
-            Par défaut la résistance est <strong>fixée à 0 % (plat)</strong> et ajustable directement à l&apos;écran avec les boutons <strong>− / +</strong> pendant la partie.
+            La résistance reste au minimum tant que tu ne pédales pas, puis monte progressivement. Dans les mini games, par défaut elle est <strong>fixée à 0 % (plat)</strong> et ajustable directement à l&apos;écran avec les boutons <strong>− / +</strong> pendant la partie.
           </p>
         </div>
 

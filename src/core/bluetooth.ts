@@ -173,14 +173,21 @@ export class SmartTrainerBluetooth {
       // Control Point (0x2AD9) for road gradient / resistance feedback
       try {
         const cp = await ftms.getCharacteristic(FTMS_CONTROL_POINT);
+        cp.addEventListener('characteristicvaluechanged', (ev) => {
+          const dv = (ev.target as WebBleCharacteristic).value;
+          // Réponse 0x80 avec le code 5 : contrôle perdu, on le redemande
+          if (dv && dv.byteLength >= 3 && dv.getUint8(0) === 0x80 && dv.getUint8(2) === 5) {
+            void this.enqueueWrite(new Uint8Array([0x00]));
+          }
+        });
         await cp.startNotifications(); // Required by Elite Direto XR-T before Request Control
         this.controlPoint = cp;
         await this.enqueueWrite(new Uint8Array([0x00])); // 0x00 Request Control
         await this.enqueueWrite(new Uint8Array([0x07])); // 0x07 Start or Resume
         this.hasControl = true;
-        // Immediately reset trainer brake to light flat 0% instead of keeping prior heavy grade
-        this.setSimulationGrade(0, 0);
-        callbacks.onStatus?.('FTMS connecté (résistance remise à plat 0 %)');
+        // Le home trainer peut garder la charge de la séance précédente : on libère le frein tout de suite
+        await this.release();
+        callbacks.onStatus?.('FTMS connecté (résistance au minimum)');
       } catch {
         callbacks.onStatus?.('FTMS lecture seule (résistance non contrôlable)');
       }
@@ -256,6 +263,17 @@ export class SmartTrainerBluetooth {
   }
 
   /**
+   * Résistance minimale : descente simulée, sans roulement ni air.
+   */
+  public release(): Promise<void> {
+    if (!this.controlPoint || !this.hasControl) return Promise.resolve();
+    const view = new DataView(new ArrayBuffer(7));
+    view.setUint8(0, 0x11);
+    view.setInt16(3, -1000, true); // -10 %
+    return this.enqueueWrite(new Uint8Array(view.buffer));
+  }
+
+  /**
    * Optional ERG mode target power (0x05).
    */
   public setTargetPower(watts: number): void {
@@ -269,17 +287,19 @@ export class SmartTrainerBluetooth {
   }
 
   private enqueueWrite(payload: Uint8Array): Promise<void> {
+    const cp = this.controlPoint;
+    const gatt = this.device?.gatt;
     this.writeQueue = this.writeQueue
       .then(async () => {
-        if (!this.controlPoint || !this.device?.gatt?.connected) return;
+        if (!cp || !gatt?.connected) return;
         const ab = payload.buffer.slice(
           payload.byteOffset,
           payload.byteOffset + payload.byteLength
         ) as ArrayBuffer;
-        if (this.controlPoint.writeValueWithResponse) {
-          await this.controlPoint.writeValueWithResponse(ab);
+        if (cp.writeValueWithResponse) {
+          await cp.writeValueWithResponse(ab);
         } else {
-          await this.controlPoint.writeValue(ab);
+          await cp.writeValue(ab);
         }
       })
       .catch(() => {
@@ -289,14 +309,16 @@ export class SmartTrainerBluetooth {
   }
 
   public disconnect(): void {
-    if (this.controlPoint && this.hasControl) {
-      this.setSimulationGrade(0, 0);
-    }
-    try {
-      this.device?.gatt?.disconnect();
-    } catch {
-      // ignore
-    }
+    // Libère le frein avant de couper, sinon la charge peut rester pour la prochaine séance
+    const gatt = this.device?.gatt;
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    void Promise.race([this.release(), timeout]).then(() => {
+      try {
+        gatt?.disconnect();
+      } catch {
+        // ignore
+      }
+    });
     this.device = null;
     this.controlPoint = null;
     this.hasControl = false;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FEATURED, FEATURED_IDS } from '../games/featured';
 import {
   Bluetooth,
   BluetoothConnected,
@@ -21,7 +22,18 @@ import type {
   TelemetrySnapshot,
 } from '../core/types';
 
+type Tab = 'featured' | 'mini';
 type CategoryFilter = 'all' | 'arcade' | 'christmas';
+
+const TAB_KEY = 'htg_hub_tab_v1';
+
+function loadTab(): Tab {
+  try {
+    return localStorage.getItem(TAB_KEY) === 'mini' ? 'mini' : 'featured';
+  } catch {
+    return 'featured';
+  }
+}
 
 const CHRISTMAS_IDS: ReadonlySet<GameId> = new Set(['etoilenoel', 'bouleaneige', 'santarush']);
 
@@ -35,7 +47,7 @@ interface GameLauncherProps {
   onOpenTrainerModal: () => void;
 }
 export function GameLauncher({
-  games,
+  games: allGames,
   records,
   telemetry,
   profile,
@@ -44,6 +56,8 @@ export function GameLauncher({
   onOpenTrainerModal,
 }: GameLauncherProps) {
   const isConnected = connectionState === 'connected';
+  const games = allGames.filter((g) => !FEATURED_IDS.has(g.id));
+  const [tab, setTab] = useState<Tab>(loadTab);
   const [filter, setFilter] = useState<CategoryFilter>('all');
   const fullscreen = useFullscreen();
 
@@ -55,6 +69,15 @@ export function GameLauncher({
       : filter === 'arcade'
         ? games.filter((g) => !CHRISTMAS_IDS.has(g.id))
         : games;
+
+  const openTab = (next: Tab) => {
+    setTab(next);
+    try {
+      localStorage.setItem(TAB_KEY, next);
+    } catch {
+      // stockage indisponible : l'onglet n'est pas mémorisé
+    }
+  };
 
   return (
     <div className="hub-page">
@@ -136,9 +159,17 @@ export function GameLauncher({
 
       <main className="hub-main">
         <div className="hub-top-bar">
-          <h1 className="hub-title">Choisis ton jeu 3D</h1>
+          <h1 className="visually-hidden">Choisis ton jeu</h1>
+          <div className="hub-tabs" role="group" aria-label="Type de jeux">
+            <button type="button" id="tab-featured" aria-pressed={tab === 'featured'} onClick={() => openTab('featured')}>
+              Grands jeux
+            </button>
+            <button type="button" id="tab-mini" aria-pressed={tab === 'mini'} onClick={() => openTab('mini')}>
+              Mini games
+            </button>
+          </div>
 
-          <nav className="filter-row" aria-label="Filtrer les jeux">
+          {tab === 'mini' && <nav className="filter-row" aria-label="Filtrer les jeux">
             <button
               type="button"
               className={`filter-chip ${filter === 'all' ? 'active' : ''}`}
@@ -160,10 +191,47 @@ export function GameLauncher({
             >
               🎄 Noël ({christmasCount})
             </button>
-          </nav>
+          </nav>}
         </div>
 
-        <section className="games-grid" aria-label="Jeux disponibles">
+        {tab === 'featured' && (
+          <section className="featured-grid" aria-label="Grands jeux">
+            {FEATURED.map((item) => {
+              const ready = allGames.find((g) => g.id === item.id);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  id={`btn-play-${item.id}`}
+                  className="featured-card"
+                  disabled={!ready}
+                  onClick={() => onLaunchGame(item.id)}
+                >
+                  <span className="featured-art" style={{ background: item.backdrop }}>
+                    {ready?.previewImage && <img src={ready.previewImage} alt="" />}
+                  </span>
+                  <span className="featured-body">
+                    <strong className="featured-title">{item.title}</strong>
+                    <span className="featured-pitch">{item.pitch}</span>
+                    <span className="featured-foot">
+                      <span className="workout-pill">{item.effort}</span>
+                      {ready ? (
+                        <span className="btn btn-primary">
+                          <Play size={16} fill="currentColor" />
+                          Jouer
+                        </span>
+                      ) : (
+                        <span className="featured-soon">En construction</span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        )}
+
+        {tab === 'mini' && <section className="games-grid" aria-label="Mini games">
           {visibleGames.map((game) => {
             const record = records[game.id];
             return (
@@ -213,7 +281,7 @@ export function GameLauncher({
               </article>
             );
           })}
-        </section>
+        </section>}
       </main>
     </div>
   );

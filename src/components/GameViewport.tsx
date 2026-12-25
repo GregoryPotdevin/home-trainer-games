@@ -23,6 +23,7 @@ import type {
   MountedGame,
   RiderProfile,
 } from '../core/types';
+import { FEATURED_IDS } from '../games/featured';
 import { SimulatorBar } from './SimulatorBar';
 
 interface GameViewportProps {
@@ -63,6 +64,7 @@ export function GameViewport({
 
   useEffect(() => {
     pausedRef.current = paused;
+    trainerStore.setEffortHold(paused);
   }, [paused]);
 
   useEffect(() => {
@@ -100,6 +102,7 @@ export function GameViewport({
       getTelemetry: () => trainerStore.getTelemetry(),
       getProfile: () => trainerStore.getProfile(),
       setGrade: (grade, wind) => trainerStore.setGrade(grade, wind),
+      setEffort: (request) => trainerStore.setEffort(request),
       audio: soundEngine,
       reportScore: (score) => onScoreReported(score),
       exitToHub: () => onExit(),
@@ -134,6 +137,11 @@ export function GameViewport({
   }, [game, onExit, onScoreReported]);
 
   const isConnected = connectionState === 'connected';
+  // Grands jeux : le jeu pilote la résistance, le cycliste ne règle que le dosage
+  const drivesEffort = FEATURED_IDS.has(game.meta.id);
+  const effortPct = Math.round(profile.effortScale * 100);
+  const nudgeEffort = (delta: number) =>
+    trainerStore.updateProfile({ effortScale: Math.max(60, Math.min(130, effortPct + delta)) / 100 });
 
   return (
     <div className="game-viewport">
@@ -222,7 +230,22 @@ export function GameViewport({
         )}
       </div>
 
-      {isConnected && (
+      {isConnected && drivesEffort && (
+        <div className="resistance-bar" aria-label="Dosage des efforts">
+          <button type="button" className="res-btn" onClick={() => nudgeEffort(-5)} aria-label="Efforts plus faciles">
+            −
+          </button>
+          <div className="res-info mono">
+            <strong>{effortPct}%</strong>
+            <span>Effort</span>
+          </div>
+          <button type="button" className="res-btn" onClick={() => nudgeEffort(5)} aria-label="Efforts plus durs">
+            +
+          </button>
+        </div>
+      )}
+
+      {isConnected && !drivesEffort && (
         <div className="resistance-bar" aria-label="Réglage résistance home trainer">
           <button
             type="button"
@@ -289,7 +312,7 @@ export function GameViewport({
               <h2>{game.meta.title} — Pause</h2>
             </div>
 
-            <div className="modal-section">
+            {!drivesEffort && <div className="modal-section">
               <p className="modal-section-title">Résistance Direto XR-T</p>
               <div className="mode-toggle-row">
                 <button
@@ -321,7 +344,7 @@ export function GameViewport({
                   onChange={(e) => trainerStore.setFixedGrade(Number(e.target.value))}
                 />
               </div>
-            </div>
+            </div>}
 
             <div className="modal-section">
               <p className="modal-section-title">Commandes vélo</p>
