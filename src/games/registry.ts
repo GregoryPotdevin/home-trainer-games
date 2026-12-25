@@ -9,11 +9,13 @@ import { santaRushGame } from './santarush';
 import { skyCourierGame } from './skycourier';
 import { starwattGame } from './starwatt';
 import { synthpedalGame } from './synthpedal';
+import { trouNoirGame } from './trounoir';
 import { wattBastionGame } from './wattbastion';
 import { wattbreakerGame } from './wattbreaker';
 import { wattSurvivorsGame } from './wattsurvivors';
 
 export const GAMES: GameModule[] = [
+  trouNoirGame,
   aeroglideGame,
   wattbreakerGame,
   hypertubeGame,
