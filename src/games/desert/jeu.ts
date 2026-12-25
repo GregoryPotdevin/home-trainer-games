@@ -1062,9 +1062,10 @@ export function monterDesert(container: HTMLElement, bridge: GameBridge): Mounte
     if (ecran !== 'seance' || !se || se.close) return;
     // si le home trainer se débranche, le simulateur du socle prend le relais : il ne doit pas nourrir le vrai désert
     const coupe = terrain === 'reel' && source === 'sim';
-    if (coupe && !perdu)
-      dire('Le home trainer s’est déconnecté.', 'Ta séance attend. Reconnecte-le quand tu veux.', true, 9);
-    perdu = coupe;
+    // pendant la pause, l'application annonce elle-même la coupure ; on ne parle que si on choisit de continuer sans lui
+    if (coupe && !perdu && !bridge.isPaused())
+      dire('Ton vrai désert attend le home trainer.', 'Le simulateur ne le fait pas pousser.', true, 9);
+    perdu = coupe && !bridge.isPaused();
     const arrete = coupe || bridge.isPaused();
     W = arrete ? 0 : tel.fastPower;
     watts += (W - watts) * Math.min(1, dt * 2.5);
