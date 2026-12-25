@@ -262,6 +262,119 @@
   }
 }
 
+/* ===== Réglage d'effort et attente du premier coup de pédale ===== */
+.mode-toggle-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-sm {
+  padding: 7px 10px;
+  font-size: 0.78rem;
+}
+
+.resistance-bar {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(11, 14, 19, 0.84);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+  touch-action: manipulation;
+}
+
+.res-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.res-btn:active {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+.res-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 58px;
+  line-height: 1.05;
+}
+
+.res-info strong {
+  font-size: 0.92rem;
+  color: #fde68a;
+}
+
+.res-info span {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.pedal-wait-pill {
+  width: max-content;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  max-width: calc(100vw - 24px);
+  border-radius: 18px;
+  background: rgba(11, 14, 19, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.14);
+  color: var(--text-primary);
+  animation: pedalPulse 2.2s ease-in-out infinite;
+}
+
+.pedal-wait-icon {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.pedal-wait-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.15;
+}
+
+.pedal-wait-copy strong {
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+}
+
+.pedal-wait-copy span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
 /* ===== Pause Overlay & Modal ===== */
 .modal-backdrop {
   position: fixed;
@@ -683,5 +796,14 @@
   .world img,
   .mini img {
     transition: none;
+  }
+}
+
+@keyframes pedalPulse {
+  0%, 100% {
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 0 0 rgba(56, 189, 248, 0.25);
+  }
+  50% {
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 0 8px rgba(56, 189, 248, 0.04);
   }
 }
