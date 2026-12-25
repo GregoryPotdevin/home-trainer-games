@@ -3,6 +3,7 @@ import { aeroglideGame } from './aeroglide';
 import { bouleANeigeGame } from './bouleaneige';
 import { etoileNoelGame } from './etoilenoel';
 import { hypertubeGame } from './hypertube';
+import { interstellaireGame } from './interstellaire';
 import { pedalTrisGame } from './pedaltris';
 import { relicRunGame } from './relicrun';
 import { santaRushGame } from './santarush';
@@ -16,6 +17,7 @@ import { wattSurvivorsGame } from './wattsurvivors';
 
 export const GAMES: GameModule[] = [
   trouNoirGame,
+  interstellaireGame,
   aeroglideGame,
   wattbreakerGame,
   hypertubeGame,
