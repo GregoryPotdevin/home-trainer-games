@@ -1,6 +1,7 @@
 /* Rendu 3D : tout est procédural (ciel, planètes, vaisseau, astéroïdes). */
 import * as THREE from 'three';
 import { SECTEURS, type ModuleId } from './config.ts';
+import { construireVaisseau } from './vaisseau.ts';
 import { TYPES, clamp, lerp, rng, type Phase, type Planete } from './logique.ts';
 
 type Mods = Record<ModuleId, number>;
@@ -56,42 +57,6 @@ function meshPlanete(p: Astre, inconnu: boolean, seg = 64) {
 }
 
 /* ----- Le vaisseau : une seule maquette, vue en vol et au hangar ----- */
-function construireVaisseau(mod: Mods) {
-  const V = new THREE.Group(), M = (c: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .55, metalness: .15, flatShading: true, ...o });
-  const os = M('#efe3cb'), rouge = M('#e2492f'), nuit = M('#23393c', { roughness: .4, metalness: .4 }), metal = M('#8fa09b', { metalness: .6, roughness: .35 }), verre = M('#123238', { roughness: .1, metalness: .7, emissive: '#1d6f70', emissiveIntensity: .5 });
-  const add = <G extends THREE.BufferGeometry, X extends THREE.Material>(g: G, m: X, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, par: THREE.Object3D = V) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); par.add(o); return o; };
-  const L = (pts: number[][], n = 10) => { const g = new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(a[0], a[1])), n); g.rotateX(-Math.PI / 2); return g; }; // axe +y vers -z (avant)
-  // fuselage
-  add(L([[.02, 2.75], [.16, 2.55], [.34, 2.0], [.5, 1.3]].reverse()), rouge);
-  add(L([[.5, 1.3], [.62, .5], [.64, -.5], [.56, -1.3]].reverse()), os);
-  add(L([[.655, .32], [.66, .12]].reverse()), rouge); add(L([[.665, -.55], [.63, -.8]].reverse()), nuit);
-  add(L([[.56, -1.3], [.42, -1.62], [.02, -1.62]].reverse()), nuit);
-  const ck = add(new THREE.SphereGeometry(.34, 10, 7), verre, 0, .4, -1.05); ck.scale.set(.85, .75, 1.7);
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) add(new THREE.BoxGeometry(.04, .12, .16), M('#ffd9a0', { emissive: '#ffc46b', emissiveIntensity: .9 }), s * .61, .12, -.15 + i * .28);
-  // ailes
-  const aile = (s: number) => { const sh = new THREE.Shape(); sh.moveTo(0, .9); sh.lineTo(1.75 * s, -.55); sh.lineTo(1.75 * s, -1.15); sh.lineTo(0, -.95); const g = new THREE.ExtrudeGeometry(sh, { depth: .09, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }); g.rotateX(-Math.PI / 2); return g; };
-  for (const s of [-1, 1]) { add(aile(s), os, .45 * s, -.14, 0); add(new THREE.BoxGeometry(.42, .13, .62), rouge, 1.98 * s, -.09, .84); add(new THREE.BoxGeometry(.09, .1, 1.1), nuit, 2.2 * s, -.09, .7); }
-  const dv = new THREE.Shape(); dv.moveTo(0, 0); dv.lineTo(.95, 0); dv.lineTo(1.1, .95); dv.lineTo(.72, .95); const gd = new THREE.ExtrudeGeometry(dv, { depth: .08, bevelEnabled: false }); gd.rotateY(-Math.PI / 2); add(gd, rouge, .04, .5, .45);
-  // moteurs : le réacteur en ajoute
-  const mot = [[[0, 0, 1.0]], [[-.95, -.1, .8], [.95, -.1, .8]], [[-1.45, -.1, .7], [1.45, -.1, .7]], [[-.5, .55, .66], [.5, .55, .66]], [[0, -.62, .95]]]; const flammes: (THREE.Mesh | THREE.Sprite)[] = [];
-  mot.slice(0, mod.reacteur + 1).flat().forEach(([x, y, k], n) => {
-    const z = n ? 1.0 : 1.55; if (n) { add(new THREE.CylinderGeometry(.24 * k, .27 * k, 1.1, 10), os, x, y, z - .15, Math.PI / 2); add(new THREE.ConeGeometry(.24 * k, .4, 10), rouge, x, y, z - .9, -Math.PI / 2); add(new THREE.CylinderGeometry(.29 * k, .29 * k, .16, 10), nuit, x, y, z + .12, Math.PI / 2); }
-    add(new THREE.CylinderGeometry(.24 * k, .36 * k, .42, 12, 1, true), M('#5d6c69', { metalness: .8, roughness: .3, side: THREE.DoubleSide }), x, y, z + .56 - (n ? .1 : 0), -Math.PI / 2);
-    const f = add(new THREE.ConeGeometry(.29 * k, 1, 16, 8, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uP: { value: .5 }, uT: { value: n }, uC: { value: new THREE.Color(1, .36, .14) } }, vertexShader: `varying float y;varying vec2 u;void main(){y=position.y;u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying float y;varying vec2 u;uniform float uP,uT;uniform vec3 uC;void main(){float d=y+.07*sin(uT*40.+y*24.);float a=pow(1.-clamp(y,0.,1.),1.6);vec3 c=mix(vec3(1.,.95,.82),uC,smoothstep(.0,.55,d));gl_FragColor=vec4(c*a*(.35+uP*1.1),a);}` }), x, y, z + .75, Math.PI / 2);
-    f.geometry.translate(0, .5, 0); f.userData.k = k; flammes.push(f);
-    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: '#ff7a3a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); h.position.set(x, y, z + .85); h.userData.k = k; V.add(h); flammes.push(h);
-  });
-  // bouclier : anneaux émetteurs
-  for (let i = 0; i < mod.bouclier; i++) { add(new THREE.TorusGeometry(.7 + i * .02, .05, 6, 28), M('#3f9c94', { emissive: '#59d3c3', emissiveIntensity: .75 }), 0, 0, -.85 + i * .42); }
-  // scanner : parabole puis antennes
-  if (mod.scanner) { const g = new THREE.Group(); g.position.set(0, .66, .12); V.add(g); add(new THREE.CylinderGeometry(.035, .05, .4, 6), metal, 0, .15, 0, 0, 0, 0, g); add(new THREE.SphereGeometry(.34, 12, 5, 0, Math.PI * 2, 0, 1.1), M('#efe3cb', { side: THREE.DoubleSide }), 0, .22, -.1, 1.15, 0, 0, g).scale.y = .7; add(new THREE.SphereGeometry(.05, 8, 6), M('#ff6a4a', { emissive: '#ff5a3c', emissiveIntensity: 1.4 }), 0, .5, -.2, 0, 0, 0, g); V.userData.parabole = g; }
-  for (let i = 1; i < mod.scanner; i++) for (const s of [-1, 1]) add(new THREE.CylinderGeometry(.014, .03, 1.1, 5), metal, s * (.2 + i * .14), .22, -1.9 + i * .3, -1.2, 0, s * -.35);
-  // soute : conteneurs sous les ailes
-  for (let i = 0; i < mod.soute; i++) for (const s of [-1, 1]) { const x = s * (.62 + i * .38); add(new THREE.BoxGeometry(.32, .32, .85), M(['#d99a3e', '#4f8a83', '#c8553d'][i]), x, -.42, .28 + i * .12); add(new THREE.BoxGeometry(.34, .06, .87), nuit, x, -.42, .28 + i * .12); }
-  // labo : serre vitrée
-  if (mod.labo) for (let i = 0; i < mod.labo; i++) { const z = .55 + i * .55; add(new THREE.SphereGeometry(.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('#bfeadb', { transparent: true, opacity: .42, roughness: .1 }), -.36, .42, z - .2, 0, 0, .55); for (let j = 0; j < 4; j++) add(new THREE.IcosahedronGeometry(.09, 0), M(j % 2 ? '#7fae4a' : '#4c8a4a', { emissive: '#3d6b2c', emissiveIntensity: .4 }), -.4 + (j % 2) * .12, .52 + (j > 1 ? .06 : 0), z - .28 + j * .06); }
-  V.userData.flammes = flammes; return V;
-}
 let _halo: THREE.CanvasTexture | undefined; function halo() { if (_halo) return _halo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return _halo = new THREE.CanvasTexture(c); }
 let _fumee: THREE.CanvasTexture | undefined; function fumee() { if (_fumee) return _fumee; const n = 128, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d')!, r = rng('fumee'); for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = r() * 34, s = r.r(12, 30), X = 64 + Math.cos(a) * d, Y = 64 + Math.sin(a) * d * .7, g = x.createRadialGradient(X, Y, 0, X, Y, s); g.addColorStop(0, 'rgba(255,255,255,.11)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); } return _fumee = new THREE.CanvasTexture(c); }
 
@@ -102,6 +67,7 @@ export function creerRendu(canvas: HTMLCanvasElement) {
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); let ratio = Math.min(devicePixelRatio || 1, 1.6); R.setPixelRatio(ratio);
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(55, 1, .1, 900), G = () => { const g = new THREE.Group(); S.add(g); return g; };
   S.add(new THREE.HemisphereLight('#a9cfd0', '#3a2018', 1.0)); const sol = new THREE.DirectionalLight('#fff0d8', 2.6); sol.position.copy(SOLEIL).multiplyScalar(10); S.add(sol);
+  R.shadowMap.enabled = true; sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -.0006; sol.shadow.normalBias = .02; Object.assign(sol.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 20 });
   const contre = new THREE.DirectionalLight('#ff8a5c', .7); contre.position.set(3, -1, -4); S.add(contre);
 
   // ciel : nébuleuse calculée une fois par secteur dans une texture
@@ -115,7 +81,14 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
  gl_FragColor=vec4(col,1.);}` });
   const cielS = new THREE.Scene(); cielS.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), cielM)); const camO = new THREE.Camera();
   const voute = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { t: { value: cielRT.texture }, k: { value: 1 } }, vertexShader: `varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;uniform sampler2D t;uniform float k;void main(){gl_FragColor=vec4(texture2D(t,u).rgb*k,1.);}` })); voute.renderOrder = -10; S.add(voute);
-  let secteur = -1; function ciel(si: number) { if (si === secteur) return; secteur = si; const t = SECTEURS[si].teinte; (['a', 'b', 'c'] as const).forEach((k, i) => cielU[k].value.copy(brute(t[i]))); cielU.s.value = 3 + si * 7.3; R.setRenderTarget(cielRT); R.render(cielS, camO); R.setRenderTarget(null); }
+  let ship: THREE.Group | null = null;
+  // reflets de la coque : le ciel du secteur, un soleil doux et deux bandes de lumière
+  const pm = new THREE.PMREMGenerator(R), sE = new THREE.Scene(), lampe = (c: string, k: number, w: number, h: number, x: number, y: number, z: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sE.add(m); };
+  sE.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { t: { value: cielRT.texture } }, vertexShader: `varying vec2 u;varying float y;void main(){u=uv;y=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;varying float y;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,u).rgb*2.6+mix(vec3(.05,.035,.03),vec3(.16,.23,.25),smoothstep(-.5,.9,y)),1.);}` })));
+  lampe('#fff0d8', 9, 16, 9, SOLEIL.x * 30, SOLEIL.y * 30, SOLEIL.z * 30); lampe('#bfe6ea', 3.2, 34, 3, 0, 26, 12); lampe('#ff9a66', 2.6, 24, 4, -22, -3, 20); lampe('#9fd8df', 2.4, 4, 24, 26, 4, 14);
+  let env = pm.fromScene(sE, .03);
+  const refleter = () => { const vieux = env; env = pm.fromScene(sE, .03); ship?.traverse((o) => { const m = (o as THREE.Mesh).material; if (m instanceof THREE.MeshStandardMaterial) m.envMap = env.texture; }); vieux.dispose(); };
+  let secteur = -1; function ciel(si: number) { if (si === secteur) return; secteur = si; const t = SECTEURS[si].teinte; (['a', 'b', 'c'] as const).forEach((k, i) => cielU[k].value.copy(brute(t[i]))); cielU.s.value = 3 + si * 7.3; R.setRenderTarget(cielRT); R.render(cielS, camO); R.setRenderTarget(null); refleter(); }
 
   // poussière d'étoiles : chaque étoile est un trait dont la longueur suit la vitesse
   const NE = 1100, pe = new Float32Array(NE * 6), bo = new Float32Array(NE * 2), re = rng('etoiles');
@@ -125,9 +98,9 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
   const etoiles = new THREE.LineSegments(ge, new THREE.ShaderMaterial({ uniforms: uE, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute float b;uniform float uD,uL;varying float f;void main(){float z=-260.+mod(position.z*300.+uD,300.);f=smoothstep(-260.,-150.,z)*(1.-b*.75);gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy,z-b*uL,1.);}`, fragmentShader: `varying float f;uniform vec3 uC;uniform float uA;void main(){gl_FragColor=vec4(uC*f*uA,1.);}` })); etoiles.frustumCulled = false; S.add(etoiles);
 
   // vaisseau + bulle de bouclier
-  const nef = G(); let ship: THREE.Group | null = null, cleShip = ''; const uB = { uA: { value: 0 }, uC: { value: new THREE.Color(.35, .9, .8) }, uT: { value: 0 } };
+  const nef = G(); let cleShip = ''; const uB = { uA: { value: 0 }, uC: { value: new THREE.Color(.35, .9, .8) }, uT: { value: 0 } };
   const bulle = new THREE.Mesh(new THREE.SphereGeometry(2.6, 40, 24), new THREE.ShaderMaterial({ uniforms: uB, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `varying vec3 n,v;varying vec3 p;void main(){p=position;n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}`, fragmentShader: `varying vec3 n,v,p;uniform vec3 uC;uniform float uA,uT;void main(){float f=pow(1.-abs(dot(n,v)),2.4);float g=.5+.5*sin(p.y*9.+uT*5.);gl_FragColor=vec4(uC*(f*1.1+g*f*.5)*uA,1.);}` })); bulle.scale.set(1, .72, 1.25); nef.add(bulle);
-  function vaisseau(mod: Mods) { const k = JSON.stringify(mod); if (k === cleShip) return; cleShip = k; if (ship) { nef.remove(ship); liberer(ship); } ship = construireVaisseau(mod); nef.add(ship); }
+  function vaisseau(mod: Mods) { const k = JSON.stringify(mod); if (k === cleShip) return; cleShip = k; if (ship) { nef.remove(ship); liberer(ship); } ship = construireVaisseau(mod, env.texture, halo()); nef.add(ship); }
 
   // astéroïdes
   const roches = [0, 1, 2].map(k => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + .28 * Math.sin(v.x * 3.1 + k * 2) * Math.cos(v.y * 2.7 + k) + .2 * Math.sin(v.z * 5.3 + k * 4) + .1 * Math.sin(v.x * 9 + v.y * 8); v.multiplyScalar(n); p.setXYZ(i, v.x, v.y * .8, v.z); } g.computeVertexNormals(); const m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: ['#9a7a62', '#7d6a5f', '#b08d6a'][k], roughness: .95, flatShading: true }), 46); m.frustumCulled = false; S.add(m); return m; });
@@ -169,7 +142,7 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
 
   function image(f: Vue, dt: number) {
     dt = Math.min(dt, .1); T += dt; taille(); if (f.vue !== vuePrec) angle = 3; if (f.vue !== vuePrec) for (const k of ['ast', 'pir', 'neb', 'quai', 'hyp', 'tun', 'fro', 'ano', 'app', 'dos', 'bou'] as const) A[k] = 0;
-    if (dt > .034) { if (++lent > 60 && ratio > .65) { ratio = Math.max(.65, ratio * .82); R.setPixelRatio(ratio); lent = 0; } } else if (lent > 0) lent--;
+    if (dt > .034) { if (++lent > 60 && ratio <= .65) { sol.castShadow = false; lent = 0; } else if (lent > 60) { ratio = Math.max(.65, ratio * .82); R.setPixelRatio(ratio); lent = 0; } } else if (lent > 0) lent--;
     const vol = f.vue === 'vol', k = vol ? f.k : '', q01 = f.q ?? 0, on = (b: boolean) => (b ? 1 : 0);
     const w = vers('w', vol ? f.w ?? 0 : f.vue === 'hangar' ? .35 : .4, 2.2, dt), quai = on(k === 'chauffe');
     vers('v', !vol ? .12 : !f.marche ? .04 : k === 'chauffe' ? 0 : k === 'saut' ? 6 : k === 'approche' ? .7 * (1 - q01 * .8) : .35 + 1.7 * w, k === 'saut' ? 1.2 : 1.6, dt);
@@ -208,9 +181,9 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
       else { const q = f.k === 'approche' ? q01 : 0, e = lerp(7 + 11 * (f.arr || 0), 70, Math.pow(q, 1.5)), l = Math.min(1, cam.aspect / 1.6); dest.position.set((88 - 10 * q) * l, 4 - 18 * q, -190); dest.scale.setScalar(e * Math.max(.6, l)); }
     }
     // caméra
-    if (f.vue === 'hangar') { angle += (([3.75, 3.35, 2.6, 4.3, 5.2][f.focus ?? 0] + Math.sin(T * .25) * .22) - angle) * Math.min(1, dt * 2.5); const a = angle; wP.set(Math.sin(a) * 8.6, 2.9, Math.cos(a) * 8.6); wL.set(0, 0, 0); }
+    if (f.vue === 'hangar') { angle += (([3.75, 3.35, 2.6, 4.3, 5.2][f.focus ?? 0] + Math.sin(T * .25) * .22) - angle) * Math.min(1, dt * 2.5); const a = angle; const d = W < H ? 9.2 : 6; wP.set(Math.sin(a) * d, d * .3, Math.cos(a) * d); wL.set(0, 0, 0); }
     else if (f.vue === 'arrivee') { const b = (W < H); nef.position.set(b ? -.35 : -1.35 * cam.aspect, b ? 1 : -1.15, -1.2); nef.rotation.set(0.1, -.5, -.12); wP.set(0, 0, 4); wL.set(0, 0, 0); }
-    else if (vol) { const a = A.dos * Math.PI, r = 9.8 + A.v * .28; wP.set(Math.sin(a * .999) * r * .9 + nef.position.x * .5, 2.9 + Math.sin(a) * 2, Math.cos(a) * r); wL.set(nef.position.x * .5, lerp(.1, 1, A.dos), lerp(-7, 7, A.dos)); }
+    else if (vol) { const a = A.dos * Math.PI, r = (W < H ? 9.6 : 9.4) + A.v * .28; wP.set(Math.sin(a * .999) * r * .9 + nef.position.x * .5, 2.9 + Math.sin(a) * 2, Math.cos(a) * r); wL.set(nef.position.x * .5, lerp(.1, 1, A.dos), lerp(-7, 7, A.dos)); }
     else { wP.set(0, 0, 5); wL.set(0, 0, 0); }
     nef.scale.setScalar(f.vue === 'arrivee' ? .3 : 1);
     const saute = f.vue !== vuePrec; vuePrec = f.vue; const c = saute || f.vue !== 'vol' ? 1 : 1 - Math.exp(-5 * dt); pos.lerp(wP, c); look.lerp(wL, c);
@@ -220,6 +193,6 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
     const dec = (f.bas ?? 0) - (f.haut ?? 0), g = f.droite ?? 0; if (dec || g) cam.setViewOffset(W, H, g / 2, dec / 2, W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
     voute.position.copy(cam.position); R.setClearColor('#04100f', 1); R.render(S, cam);
   }
-  function fermer() { liberer(S); cielRT.dispose(); vRT.dispose(); cielM.dispose(); _halo = _fumee = undefined; R.dispose(); R.forceContextLoss(); }
+  function fermer() { liberer(S); cielRT.dispose(); vRT.dispose(); env.dispose(); pm.dispose(); cielM.dispose(); _halo = _fumee = undefined; R.dispose(); R.forceContextLoss(); }
   return { image, ciel, vaisseau, destination, vignette, fermer };
 }
