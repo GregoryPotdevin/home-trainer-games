@@ -10,45 +10,23 @@ function prep(cv: HTMLCanvasElement): [CanvasRenderingContext2D, number, number]
   return [x, w, h];
 }
 
-export interface EtatCadran {
+export interface EtatRuban {
   /** bornes de l'échelle, bande visée, valeur : même unité */
   min: number; max: number; lo: number; hi: number; val: number;
-  /** repère affiché au-dessus de la bande */
-  repere: string;
   couleur: string;
   /** progression de l'événement, 0 à 1 */
   avance: number;
-  temps: string; sous: string;
 }
-/** Demi-cercle : bande visée épaisse, aiguille, et graduations intérieures pour la progression. */
-export function dessinerCadran(cv: HTMLCanvasElement, e: EtatCadran): void {
+/** Ruban fin : bande visée, curseur, et la progression de l'événement en filet dessous. */
+export function dessinerRuban(cv: HTMLCanvasElement, e: EtatRuban): void {
   const p = prep(cv); if (!p) return;
-  const [x, w, h] = p, ep = Math.max(9, h * 0.1), r = Math.min(w / 2 - ep - 4, h - ep - h * 0.13), cx = w / 2, cy = h - 6;
-  const A = (v: number) => Math.PI * (1.04 + 0.92 * clamp((v - e.min) / (e.max - e.min), 0, 1));
-  x.lineCap = 'butt';
-  x.strokeStyle = 'rgba(6,20,22,.55)'; x.lineWidth = ep + 6; x.beginPath(); x.arc(cx, cy, r, A(e.min), A(e.max)); x.stroke();
-  x.strokeStyle = 'rgba(243,232,210,.3)'; x.lineWidth = ep * 0.42; x.beginPath(); x.arc(cx, cy, r, A(e.min), A(e.max)); x.stroke();
-  const a = A(e.lo), b = Math.max(a + 0.05, A(e.hi));
-  x.strokeStyle = e.couleur; x.lineWidth = ep; x.beginPath(); x.arc(cx, cy, r, a, b); x.stroke();
-  // progression : 40 traits
-  const ri = r - ep * 1.55;
-  for (let i = 0; i < 40; i++) {
-    const t = Math.PI * (1.04 + (0.92 * (i + 0.5)) / 40), on = i / 40 < e.avance;
-    x.strokeStyle = on ? '#f2b872' : 'rgba(243,232,210,.22)'; x.lineWidth = Math.max(2, (r * 2.89) / 40 * 0.42);
-    x.beginPath(); x.moveTo(cx + Math.cos(t) * ri, cy + Math.sin(t) * ri); x.lineTo(cx + Math.cos(t) * (ri - ep * 0.7), cy + Math.sin(t) * (ri - ep * 0.7)); x.stroke();
-  }
-  // aiguille : une flèche qui mord sur la bande
-  const n = A(e.val), c = Math.cos(n), s = Math.sin(n), q = ep * 0.62;
-  x.fillStyle = '#fff'; x.strokeStyle = '#061416'; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath();
-  x.moveTo(cx + c * (r - ep * 0.75), cy + s * (r - ep * 0.75)); x.lineTo(cx + c * (r + ep * 1.05) - s * q, cy + s * (r + ep * 1.05) + c * q); x.lineTo(cx + c * (r + ep * 1.05) + s * q, cy + s * (r + ep * 1.05) - c * q); x.closePath(); x.stroke(); x.fill();
-  x.textAlign = 'center'; x.shadowColor = '#04100f'; x.shadowBlur = 10; x.fillStyle = '#f3e8d2';
-  const f = (t: number, g: number, l = 80) => { x.font = `${g} ${t}px Saira, sans-serif`; x.fontStretch = l < 80 ? 'condensed' : 'semi-condensed'; };
-  const tt = Math.min(h * 0.43, r * 0.62); f(tt, 800, 70); x.fillText(e.temps, cx, cy - h * 0.19);
-  f(Math.max(14, h * 0.115), 700); x.fillText(e.sous, cx, cy - h * 0.03, r * 1.5);
-  if (e.repere && Math.abs(e.val - (e.lo + Math.min(e.hi, e.max)) / 2) > (e.max - e.min) * 0.07) {
-    const m = (a + b) / 2; f(Math.max(13, h * 0.115), 800); x.fillStyle = e.couleur; x.fillText(e.repere, cx + Math.cos(m) * (r + ep * 1.05), cy + Math.sin(m) * (r + ep * 1.05) + 2);
-  }
-  x.shadowBlur = 0;
+  const [x, w, h] = p, m = h * 0.4, ep = h * 0.36, y = h * 0.52, X = (v: number) => m + (w - 2 * m) * clamp((v - e.min) / (e.max - e.min), 0, 1);
+  const barre = (a: number, b: number, yy: number, g: number, c: string) => { x.fillStyle = c; x.beginPath(); x.roundRect(a, yy - g / 2, Math.max(g, b - a), g, g / 2); x.fill(); };
+  barre(m - 2, w - m + 2, y, ep * 0.7 + 4, 'rgba(6,20,22,.6)'); barre(m, w - m, y, ep * 0.5, 'rgba(243,232,210,.34)');
+  barre(X(e.lo), X(e.hi), y, ep, e.couleur);
+  barre(m, w - m, h - 2, 3, 'rgba(243,232,210,.2)'); if (e.avance > 0.01) barre(m, m + (w - 2 * m) * e.avance, h - 2, 3, '#f2b872');
+  const n = X(e.val), q = h * 0.24;
+  x.fillStyle = '#fff'; x.strokeStyle = '#061416'; x.lineWidth = 3; x.lineJoin = 'round'; x.beginPath(); x.moveTo(n, y + ep * 0.35); x.lineTo(n - q, 2); x.lineTo(n + q, 2); x.closePath(); x.stroke(); x.fill();
 }
 
 /** Profil de la route, comme un fond marin. pos en secondes, -1 pour un aperçu sur papier. */

@@ -188,7 +188,7 @@ void main(){float th=u.x*6.2831853,ph=(u.y-.5)*3.14159265;vec3 d=vec3(cos(ph)*co
     // caméra
     if (f.vue === 'hangar') { angle += (([3.75, 3.35, 2.6, 4.3, 5.2][f.focus ?? 0] + Math.sin(T * .25) * .22) - angle) * Math.min(1, dt * 2.5); const a = angle; const d = W < H ? 9.2 : 6; wP.set(Math.sin(a) * d, d * .3, Math.cos(a) * d); wL.set(0, 0, 0); }
     else if (f.vue === 'arrivee') { const b = (W < H); nef.position.set(b ? -.35 : -1.35 * cam.aspect, b ? 1 : -1.15, -1.2); nef.rotation.set(0.1, -.5, -.12); wP.set(0, 0, 4); wL.set(0, 0, 0); }
-    else if (vol) { const a = A.dos * Math.PI, r = (W < H ? 9.6 : 9.4) + A.v * .28; wP.set(Math.sin(a * .999) * r * .9 + nef.position.x * .5, 2.9 + Math.sin(a) * 2, Math.cos(a) * r); wL.set(nef.position.x * .5, lerp(.1, 1, A.dos), lerp(-7, 7, A.dos)); }
+    else if (vol) { const a = A.dos * Math.PI, r = (W < H ? 9.6 : 8.8) + A.v * .28; wP.set(Math.sin(a * .999) * r * .9 + nef.position.x * .5, 2.9 + Math.sin(a) * 2, Math.cos(a) * r); wL.set(nef.position.x * .5, lerp(.1, 1, A.dos), lerp(-7, 7, A.dos)); }
     else { wP.set(0, 0, 5); wL.set(0, 0, 0); }
     nef.scale.setScalar(f.vue === 'arrivee' ? .3 : 1);
     const saute = f.vue !== vuePrec; vuePrec = f.vue; const c = saute || f.vue !== 'vol' ? 1 : 1 - Math.exp(-5 * dt); pos.lerp(wP, c); look.lerp(wL, c);
