@@ -1,3 +1,4 @@
+import { ALLURE, creerFilets } from './vitesse';
 import * as THREE from 'three';
 import type { GameBridge, MountedGame } from '../../core/types';
 import { injectStyle } from '../shared/stage';
@@ -31,7 +32,7 @@ interface Proie {
   depart: THREE.Vector3;
 }
 
-const NB_PROIES = 17;
+const NB_PROIES = 21;
 const NB_POUSSIERES = 260;
 const Z_LOIN = -50;
 
@@ -102,6 +103,9 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
   const pouss = new THREE.Points(geoPouss, matPouss);
   pouss.frustumCulled = false;
   scene.add(pouss);
+  const filets = creerFilets(uni);
+  scene.add(filets.mesh);
+  const calme = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const grains = Array.from({ length: NB_POUSSIERES }, () => ({ r: 0, a: 0, h: 0, v: 0, vie: false }));
   let grainSuivant = 0;
 
@@ -144,6 +148,12 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
   let pulsation = 0;
   let defile = 0;
   let vitesse = 1;
+  /** Vitesse ressentie : 0 à l'arrêt, 1 en croisière soutenue, jusqu'à 2 quand tout s'emballe. */
+  let allure = 0;
+  /** Coup d'accélérateur passager. */
+  let elan = 0;
+  let phasePedale = 0;
+  let fov = 46;
   let temps = 0;
   let azimut = 0;
   let distCam = 11;
@@ -249,6 +259,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
 
   const avaler = (b: Bouchee, annoncer: boolean) => {
     pulsation = Math.min(1.4, pulsation + 0.35 + b.taille * 0.12);
+    elan = Math.min(1.2, elan + 0.1);
     son.gober(b.taille);
     if (!annoncer) return;
     partie.bouchees += 1;
@@ -629,21 +640,26 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
     trou.normale.set(0.24 * Math.sin(temps * 0.13 + 1), 1, 0.16 + 0.07 * Math.cos(temps * 0.17));
     const rayonBase = trou.rayon;
     const yBase = amb.hauteur + rayonBase * 1.5;
-    trou.position.set(Math.sin(temps * 0.31) * 0.12, yBase + Math.sin(temps * 0.8) * 0.06, 0);
+    // Il serpente sur sa route, d'autant plus qu'il va vite.
+    const louvoie = 0.12 + (calme ? 0 : Math.min(1, allure) * 0.4);
+    trou.position.set(Math.sin(temps * 0.31) * louvoie, yBase + Math.sin(temps * 0.8) * 0.06, 0);
     uni.uR.value = rayonBase;
     uni.uForce.value = forceMaree * (1 + Math.min(0.5, prog.niveaux.attraction * 0.03));
     uni.uSillage.value = rayonBase * 1.5 + 0.25;
 
     // --- Défilement ---
-    const vVisee = !actif ? 0 : mode === 'menu' ? 0.6 : amb.vitesse * mixer(0.4, 1.3, borne(commande.ratio, 0, 1.1)) * (morc ? 0.45 : 1) * (transition ? 0.5 : 1);
-    vitesse = amortir(vitesse, vVisee, 1.8, dt);
-    const pasDefile = vitesse * dt * (essai >= 10 ? 1.8 : 1);
+    const vVisee = !actif ? 0 : mode === 'menu' ? ALLURE.menu : amb.vitesse * (ALLURE.base + ALLURE.gain * borne(commande.ratio, 0, 1.15))
+      * (morc ? ALLURE.morceau : 1) * (emb ? ALLURE.emballement : 1) * (transition ? ALLURE.transition : 1) * (1 + elan * ALLURE.elan);
+    elan = Math.max(0, elan - dt * 0.4);
+    vitesse = amortir(vitesse, vVisee, 2.2, dt);
+    allure = borne(vitesse / (amb.vitesse * ALLURE.repere), 0, 2);
+    const pasDefile = vitesse * dt * (essai >= 10 ? 1.2 : 1);
     defile += pasDefile;
     uni.uDefile.value = defile;
     decor.maj(dt, temps, defile);
 
     // --- Proies ---
-    const intervalle = 3.1 / (1 + Math.min(0.8, prog.niveaux.attraction * 0.04));
+    const intervalle = 1.5 / (1 + Math.min(0.8, prog.niveaux.attraction * 0.04));
     if (!transition && actif && mode === 'jeu' && partie.faim > intervalle) {
       let choix: Proie | null = null;
       let dMin = 13 + trou.rayon * 4;
@@ -670,9 +686,9 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
         p.objet.scale.setScalar(p.b.taille * Math.max(0.001, nait));
         // Trop près : il tombe tout seul, sans commentaire.
         if (Math.hypot(p.x, p.z) < trou.rayon * 2.1 + p.b.taille * 0.3 && actif) { p.chute = 0.12; p.annoncer = mode === 'jeu'; p.depart.copy(p.objet.position); }
-        if (p.z > 13) { scene.remove(p.objet); proies.splice(i, 1); }
+        if (p.z > distCam + 2) { scene.remove(p.objet); proies.splice(i, 1); }
       } else {
-        if (actif || transition) p.chute += dt / 1.7;
+        if (actif || transition) p.chute += dt / 1.05;
         const r = placerChute(p.objet, p.depart, Math.min(1, p.chute), p.b.taille);
         if (Math.random() < 0.5) { cGrain.setRGB(1, 0.75, 0.45).multiplyScalar(0.8); projeterGrain(p.objet.position, cGrain, 0.8); }
         if (p.chute >= 1 || r < trou.rayon * 0.55) {
@@ -718,6 +734,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
         if (gros.chute >= 1 || r < trou.rayon * 0.5) {
           scene.remove(o);
           pulsation = 1.6;
+          elan = 1.2;
           secousse = 1.1;
           son.gober(6);
           gros = null;
@@ -739,7 +756,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
       const g = grains[i];
       if (!g.vie) { pPos[i * 3 + 1] = -999; continue; }
       const rel = trou.rayon / Math.max(g.r, 0.05);
-      g.r -= dt * g.v * (0.9 + 5.5 * rel) * (actif ? 1 : 0.15);
+      g.r -= dt * g.v * (0.9 + 5.5 * rel) * (0.8 + allure * 0.7) * (actif ? 1 : 0.15);
       g.a += dt * g.v * 2.6 * Math.pow(rel, 1.2) * (actif ? 1 : 0.2);
       g.h *= 1 - Math.min(1, dt * 1.1);
       if (g.r < trou.rayon * 0.9) { g.vie = false; continue; }
@@ -752,27 +769,39 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
     // --- Caméra ---
     const { l, h } = rendu.taille();
     const portrait = h > l;
-    const fov = portrait ? 58 : 46;
-    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    // L'angle s'ouvre avec la vitesse et la caméra se rapproche : le trou noir garde sa taille, les bords filent.
+    const fovRepos = portrait ? 58 : 46;
+    const ouverture = mode === 'jeu' ? borne(allure - 0.35, 0, 1.4) * (calme ? 5 : portrait ? 11 : 15) : 0;
+    fov = amortir(fov, fovRepos + ouverture, 2.4, dt);
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    const rapproche = Math.tan((fovRepos * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360);
     uni.uPoint.value = (h * 0.0165) / Math.tan((fov * Math.PI) / 360) * 0.045 * 1.25;
     secousse = Math.max(0, secousse - dt * 1.3);
     azimut = Math.sin(temps * 0.075) * 0.3;
     const dVisee = (6.2 + trou.rayon * 5.6 + morc * 2.4) * (portrait ? 1.42 : 1);
     distCam = amortir(distCam, dVisee, 1.4, dt);
-    const elev = spatial() ? 0.27 : 0.3;
+    const elev = (spatial() ? 0.27 : 0.3) - (mode === 'jeu' ? Math.min(1.2, allure) * 0.09 : 0);
+    const dCam = distCam * rapproche;
     camera.position.set(
-      Math.sin(azimut) * Math.cos(elev) * distCam,
-      trou.position.y + Math.sin(elev) * distCam,
-      Math.cos(azimut) * Math.cos(elev) * distCam,
+      Math.sin(azimut) * Math.cos(elev) * dCam,
+      trou.position.y + Math.sin(elev) * dCam,
+      Math.cos(azimut) * Math.cos(elev) * dCam,
     );
-    const tr = secousse * secousse * 0.22;
+    if (!calme && actif && mode === 'jeu') {
+      // Léger balancement au rythme des jambes, et vibration quand ça va très vite.
+      phasePedale += dt * (commande.cadence || 80) / 60 * Math.PI * 2;
+      camera.position.x += Math.sin(phasePedale) * 0.035 * Math.min(1, allure);
+      camera.position.y += Math.cos(phasePedale * 2) * 0.02 * Math.min(1, allure);
+    }
+    const tr = secousse * secousse * 0.22 + (calme ? 0 : Math.max(0, allure - 1.1) * 0.022);
     camera.position.x += (Math.random() - 0.5) * tr;
     camera.position.y += (Math.random() - 0.5) * tr;
     // Au menu et au bilan, le trou noir se décale pour laisser la place au texte.
     decalage = amortir(decalage, mode === 'jeu' ? 0 : portrait ? 0.24 : 0.25, 2.5, dtReel);
     if (decalage > 0.002) camera.setViewOffset(l, h, portrait ? 0 : -l * decalage, portrait ? -h * decalage : 0, l, h);
     else if (camera.view?.enabled) camera.clearViewOffset();
-    camera.lookAt(0, trou.position.y + (portrait ? -0.05 : 0.06) * distCam + morc * trou.rayon * 0.4, 0);
+    camera.lookAt(0, trou.position.y + (portrait ? -0.05 : 0.06) * dCam + morc * trou.rayon * 0.4, 0);
+    if (!calme && mode === 'jeu') camera.rotateZ(-Math.cos(temps * 0.31) * 0.028 * Math.min(1.3, allure));
     soleil.target.position.set(0, 0, 0);
 
     // --- Lumières ---
@@ -789,7 +818,12 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
     lampe.color.copy(trou.couleur);
     lampe.intensity = trou.eclat * amb.lueur * 26 * trou.rayon;
     lampe.distance = 12 + trou.rayon * 10;
-    son.ambiance(borne(commande.ratio, 0, 1), echelleVue, morc * partie.morceauProgres, mode === 'jeu' && actif);
+    son.ambiance(borne(commande.ratio, 0, 1), echelleVue, morc * partie.morceauProgres, mode === 'jeu' && actif, allure);
+    filets.regler(allure, amb.brume, (mode === 'jeu' ? (spatial() ? 1.1 : 0.7) : 0.2) * (transition ? 0.4 : 1), spatial(), l, h);
+    if (!transition) {
+      // Flou de fuite : seulement quand ça va vraiment vite, et pas sur les téléphones à la peine.
+      effets.flouRadial = mode === 'jeu' && !calme && rendu.qualite() >= 2 ? borne((allure - 1) * 0.03, 0, 0.022) : 0;
+    }
 
     trou.rayon = rayonBase * palp;
     rendu.dessiner(trou);
@@ -829,6 +863,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
         mode, phase: partie.phase, echelle: prog.echelle, univers: prog.univers, progres: progresEchelle(prog), ecoule: partie.ecoule,
         transition: transition ? transition.t / transition.duree : null, qualite: rendu.qualite(),
         memoire: { ...rendu.renderer.info.memory }, programmes: rendu.renderer.info.programs?.length, enfants: scene.children.length,
+        allure, defile, temps,
       }),
       vitesse: (v: number) => { essai = Math.max(1, v); },
       progres: (v: number) => { prog.points = ECHELLES[prog.echelle].cout * Math.pow(1.3, prog.univers) * v; },
@@ -860,6 +895,7 @@ export function mountTrouNoir(conteneur: HTMLElement, bridge: GameBridge): Mount
       matObjets.dispose();
       matPouss.dispose();
       geoPouss.dispose();
+      filets.dispose();
       rendu.dispose();
       relacherStyle();
       if (!posAvant || posAvant === 'static') conteneur.style.position = posAvant;

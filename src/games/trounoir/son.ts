@@ -3,8 +3,8 @@ import type { SoundEngine } from '../../core/types';
 /** Sons synthétisés propres au jeu : bourdon grave, déglutitions, grondements. */
 export interface Son {
   debloquer: () => void;
-  /** À appeler régulièrement : intensité 0..1, échelle 0..7, tension 0..1 (gros morceau). */
-  ambiance: (intensite: number, echelle: number, tension: number, actif: boolean) => void;
+  /** À appeler régulièrement : intensité 0..1, échelle 0..7, tension 0..1 (gros morceau), allure 0..2 (vent). */
+  ambiance: (intensite: number, echelle: number, tension: number, actif: boolean, allure: number) => void;
   gober: (taille: number) => void;
   morceauDebut: () => void;
   ceder: () => void;
@@ -20,6 +20,7 @@ export function creerSon(moteur: SoundEngine): Son {
   let maitre: GainNode | null = null;
   let bourdon: { o1: OscillatorNode; o2: OscillatorNode; g: GainNode; f: BiquadFilterNode; vib: OscillatorNode; vibG: GainNode } | null = null;
   let bruitTampon: AudioBuffer | null = null;
+  let vent: { s: AudioBufferSourceNode; f: BiquadFilterNode; g: GainNode } | null = null;
 
   const pret = (): AudioContext | null => {
     if (!moteur.isEnabled()) {
@@ -43,6 +44,20 @@ export function creerSon(moteur: SoundEngine): Son {
         bruitTampon = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = bruitTampon.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        const vs = ctx.createBufferSource();
+        vs.buffer = bruitTampon;
+        vs.loop = true;
+        const vf = ctx.createBiquadFilter();
+        vf.type = 'bandpass';
+        vf.Q.value = 0.6;
+        vf.frequency.value = 300;
+        const vg = ctx.createGain();
+        vg.gain.value = 0;
+        vs.connect(vf);
+        vf.connect(vg);
+        vg.connect(maitre);
+        vs.start();
+        vent = { s: vs, f: vf, g: vg };
         const f = ctx.createBiquadFilter();
         f.type = 'lowpass';
         f.frequency.value = 160;
@@ -118,7 +133,7 @@ export function creerSon(moteur: SoundEngine): Son {
 
   return {
     debloquer,
-    ambiance: (i, echelle, tension, actif) => {
+    ambiance: (i, echelle, tension, actif, allure) => {
       const c = pret();
       if (!c || !bourdon) return;
       const t = c.currentTime;
@@ -128,6 +143,8 @@ export function creerSon(moteur: SoundEngine): Son {
       bourdon.f.frequency.setTargetAtTime(110 + i * 260 + tension * 380, t, 0.3);
       bourdon.vibG.gain.setTargetAtTime(tension * 5, t, 0.3);
       bourdon.g.gain.setTargetAtTime(actif ? 0.05 + i * 0.07 + tension * 0.06 : 0.0, t, 0.5);
+      vent?.f.frequency.setTargetAtTime(220 + allure * 620, t, 0.25);
+      vent?.g.gain.setTargetAtTime(actif ? Math.min(0.2, allure * allure * 0.085) : 0, t, 0.3);
     },
     gober: (taille) => {
       const f = 520 / (0.6 + taille * 0.35);
@@ -168,6 +185,7 @@ export function creerSon(moteur: SoundEngine): Son {
         bourdon?.o1.stop();
         bourdon?.o2.stop();
         bourdon?.vib.stop();
+        vent?.s.stop();
         void ctx?.close();
       } catch {
         /* déjà fermé */

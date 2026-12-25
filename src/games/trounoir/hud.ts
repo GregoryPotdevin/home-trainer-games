@@ -126,7 +126,7 @@ export const CSS = `
  .tn-defi.on+.tn-mot{opacity:0}
 }
 @media (orientation:landscape) and (max-height:480px){
- .tn-defi{top:54px;width:34vw}.tn-masse .tn-jauge{width:27vw}.tn-pan h2{font-size:44px}.tn-regle{margin:4px 0 0}.tn-regle li{height:32px}.tn-ligne{margin-top:0}.tn-choix button{min-height:44px;font-size:18px}.tn-go{min-height:54px}.tn-pied{padding-top:8px}
+ .tn-masse{max-width:31vw}.tn-defi{top:54px;width:34vw}.tn-masse .tn-jauge{width:27vw}.tn-pan h2{font-size:44px}.tn-regle{margin:4px 0 0}.tn-regle li{height:32px}.tn-ligne{margin-top:0}.tn-choix button{min-height:44px;font-size:18px}.tn-go{min-height:54px}.tn-pied{padding-top:8px}
  .tn-titre{top:46%}
 }
 @media (orientation:landscape) and (max-height:520px){

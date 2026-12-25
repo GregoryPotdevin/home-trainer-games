@@ -626,7 +626,7 @@ function systeme(r: THREE.WebGLRenderer, u: UniformesMaree): Decor {
   return finir(at, ciel, {
     ciel: C(0x6a5a8a), sol: C(0x3a2a3a), hemi: 0.8, soleil: C(0xffd9a0), soleilForce: 3, soleilDir: direction(-0.9, 0.35),
     brume: C(0x0c0a18), brumePres: 60, brumeLoin: 260, hauteur: 1.2, vitesse: 2.2, lueur: 1.8,
-  }, (dt) => { etoile.rotation.y += dt * 0.04; p1.rotation.y += dt * 0.1; p2.rotation.y += dt * 0.08; });
+  }, (dt, _t, d) => { orbites.rotation.y = d * 0.003; etoile.rotation.y += dt * 0.04; p1.rotation.y += dt * 0.1; p2.rotation.y += dt * 0.08; });
 }
 
 // ---------------------------------------------------------------------------
@@ -673,7 +673,7 @@ function galaxie(r: THREE.WebGLRenderer, u: UniformesMaree): Decor {
   return finir(at, ciel, {
     ciel: C(0x8a7ad0), sol: C(0x4a2a6a), hemi: 1.1, soleil: C(0xffe0c0), soleilForce: 1.6, soleilDir: direction(0.3, 0.9),
     brume: C(0x120a2c), brumePres: 80, brumeLoin: 320, hauteur: 1.2, vitesse: 2.4, lueur: 1.6,
-  }, (dt) => { disque.rotation.y += dt * 0.012; nues.rotation.y += dt * 0.012; });
+  }, (_dt, t, d) => { disque.rotation.y = nues.rotation.y = t * 0.012 + d * 0.004; });
 }
 
 // ---------------------------------------------------------------------------
