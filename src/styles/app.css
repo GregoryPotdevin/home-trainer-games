@@ -217,6 +217,10 @@
 }
 
 .sim-sprint-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
   padding: 7px 13px;
   border-radius: 8px;
   border: 1px solid rgba(245, 158, 11, 0.55);
@@ -232,15 +236,34 @@
   background: rgba(245, 158, 11, 0.34);
 }
 
+/* Téléphone debout : une seule ligne, les curseurs prennent la place restante */
 @media (max-width: 760px) {
   .sim-bar {
-    gap: 8px;
-    padding: 8px 10px;
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 4px 8px 4px 12px;
     width: calc(100vw - 16px);
   }
-  .sim-group input[type='range'] {
-    width: 96px;
+  .sim-group {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 6px;
   }
+  .sim-group input[type='range'] {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 40px;
+  }
+  .sim-val {
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .sim-sprint-btn {
+    padding: 0 12px;
+    min-height: 40px;
+  }
+  .sim-sprint-btn span,
   .sim-keys {
     display: none;
   }
@@ -248,6 +271,10 @@
 
 /* Téléphone couché : une seule ligne fine, le jeu garde la hauteur */
 @media (max-height: 480px) and (orientation: landscape) {
+  .shell-label,
+  .sim-sprint-btn span {
+    display: none;
+  }
   .sim-bar {
     flex-wrap: nowrap;
     width: auto;

@@ -67,10 +67,11 @@ export function SimulatorBar({ visible, simPower, simCadence, ftp }: SimulatorBa
       <button
         type="button"
         className="sim-sprint-btn"
+        aria-label="Sprint"
         onClick={() => trainerStore.triggerSimSprint(1600)}
       >
-        <Flame size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-        Sprint
+        <Flame size={15} aria-hidden="true" />
+        <span>Sprint</span>
       </button>
 
       <span className="sim-keys">↑/↓ Watts · ←/→ RPM · Espace</span>
