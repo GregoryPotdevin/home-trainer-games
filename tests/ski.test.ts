@@ -172,6 +172,46 @@ test('course : les relances bien poussées gagnent, la récupération tranquille
   assert.ok(vif <= 1.6 && mou > 3.2 && normal > 1.5 && normal < 3.2, `${vif}, ${normal}, ${mou}`);
 });
 
+test('un rival reste à portée de vue, qu’on récupère ou qu’on pousse', () => {
+  const temps: number[] = [];
+  const rang: number[] = [];
+  for (const r of [0.4, 0.6, 0.85, 1]) {
+    const st = complete();
+    const se = L.nouvelleSeance(60, 0.9);
+    const vz = { v: 0 };
+    let n = 0;
+    let vus = 0;
+    let pres = 0;
+    let max = 0;
+    let t = 0;
+    const places: number[] = [];
+    while (!se.finie) {
+      const montee = se.etape.type === 'montee';
+      for (const x of L.avancer(st, se, montee ? L.consigne(se) : r, 200, 0.1, vz))
+        if (x.k === 'arrivee') {
+          places.push(x.place);
+          t += x.temps;
+        }
+      const c = se.etape.course;
+      // Le temps que les rivaux rattrapent l'avance prise au départ
+      if (!c || c.finie || c.t < 15) continue;
+      const devant = c.rivaux.map((a) => se.etape.z - a.z);
+      const ecart = Math.min(...devant.map(Math.abs)) / Math.max(6, vz.v);
+      n++;
+      max = Math.max(max, ecart);
+      if (ecart < 1.4) pres++;
+      // La caméra suit à 5 m : ce qui est plus loin derrière ne se voit pas
+      if (devant.some((d) => d > -4 && d < 55)) vus++;
+    }
+    const mot = `${r * 100} % : écart max ${max.toFixed(2)} s, à moins d’1,4 s ${((pres / n) * 100).toFixed(0)} %, en vue ${((vus / n) * 100).toFixed(0)} %, places ${places}`;
+    assert.ok(max < 2 && pres / n > 0.8 && vus / n > 0.75, mot);
+    temps.push(t);
+    rang.push(places.reduce((a, b) => a + b, 0) / places.length);
+  }
+  for (let i = 1; i < 4; i++) assert.ok(temps[i] < temps[i - 1] && rang[i] <= rang[i - 1], `${temps} ${rang}`);
+  assert.ok(rang[3] < 1.5 && rang[0] > 3);
+});
+
 test('perdre des places ne coûte rien : la dernière place rapporte aussi', () => {
   const { ev } = jouer(40, L.stationNeuve(), { doux: 0.3, fort: 0.3 });
   const a = ev.filter((e) => e.k === 'arrivee');

@@ -28,6 +28,8 @@ export interface Course {
   rivaux: Rival[];
   place: number;
   passages: number[];
+  /** Dernier sprint : somme des parts de FTP, et durée. */
+  sprint: [number, number];
   fantome: Chrono | null;
   cle: string;
   /** Faux si une avalanche ou un saut dans la démo fausse le temps. */
@@ -40,28 +42,64 @@ export const cleCourse = (piste: number, depart: number) => `${piste}:${Math.rou
 
 export function nouvelleCourse(piste: number, depart: number, avance: number, record: Chrono | null): Course {
   return {
-    t: 0, depart, avance, rivaux: RIVAUX.map(() => ({ z: depart, v: 0 })), place: 1, passages: [0], fantome: record,
+    t: 0, depart, avance, rivaux: RIVAUX.map(() => ({ z: depart, v: 0 })), place: 1, passages: [0], sprint: [0, 0], fantome: record,
     cle: cleCourse(piste, depart), valide: true, finie: false,
   };
 }
 
-/** Part de FTP que tient un rival. Il attend ou s'accroche un peu : la course reste serrée. */
-export function forceRival(i: number, t: number, fort: boolean, retard: number, victoires: number): number {
-  const base = fort ? [0.84, 0.93, 1.02][i] : [0.42, 0.49, 0.56][i];
-  return base + 0.008 * Math.min(10, victoires) + 0.05 * Math.sin(t * 0.17 + i * 2.1) + borne(retard / 160, -0.15, 0.15);
+/** Léger : on récupère. Fort : relance ou sprint. Final : après le dernier sprint, l'issue est jouée. */
+export type Phase = 'leger' | 'fort' | 'avalanche' | 'final';
+const LEGER = [0.42, 0.49, 0.56];
+const FORT = [0.84, 0.93, 1.02];
+
+/**
+ * Écart visé par un rival, en secondes : positif, il est derrière nous.
+ * Hors des relances, le premier s'accroche à portée de vue quoi qu'on fasse ; ce sont les relances
+ * qui creusent, et le dernier sprint qui décide.
+ */
+export function ecartVise(c: Course, i: number, r: number, phase: Phase, victoires: number): number {
+  const dur = 0.008 * Math.min(10, victoires);
+  const onde = Math.sin(c.t * 0.31 + i * 2.1 + c.depart);
+  const force = (f: number, bases: number[]) => Math.tanh((f - bases[i] - dur) / 0.17);
+  if (phase === 'final') {
+    const m = c.sprint[1] > 1 ? c.sprint[0] / c.sprint[1] : r;
+    return 1.3 * force(m, FORT) + 0.35 * force(r, LEGER) + 0.1 * c.avance + 0.12 * Math.sin(c.depart + i * 2.1);
+  }
+  if (phase === 'fort') return 1.3 * force(r, FORT) + 0.15 * onde;
+  const f = force(r, phase === 'avalanche' ? FORT : LEGER);
+  const derriere = [1.5, 0.8, 0.05][i];
+  return (f < 0 ? [1, 1.2, 1.4][i] : derriere) * f + 0.3 * onde - (i === 2 ? 0.2 : 0);
 }
 
-/** Fait avancer rivaux et chronomètre ; `vitesse` donne la vitesse voulue pour une part de FTP. */
-export function avancerCourse(c: Course, z: number, dt: number, fort: boolean, victoires: number, vitesse: (r: number) => number): void {
+export interface Allure {
+  z: number;
+  /** Notre vitesse (m/s) et notre part de FTP. */
+  v: number;
+  r: number;
+  phase: Phase;
+  victoires: number;
+  /** Vitesses possibles d'un rival. */
+  vmin: number;
+  vmax: number;
+}
+
+/** Fait avancer rivaux et chronomètre. */
+export function avancerCourse(c: Course, a: Allure, dt: number): void {
   if (c.finie) return;
+  const { z, v, r, phase } = a;
   c.t += dt;
-  c.rivaux.forEach((a, i) => {
+  if (phase === 'fort' && z < 900) {
+    c.sprint[0] += r * dt;
+    c.sprint[1] += dt;
+  }
+  c.rivaux.forEach((o, i) => {
     if (c.t < c.avance + i * 0.25) return;
-    const but = vitesse(forceRival(i, c.t, fort, a.z - z, victoires));
-    a.v += (but - a.v) * (1 - Math.exp(-dt * 0.9));
-    a.z = Math.max(50 + i * 7, a.z - a.v * dt);
+    const ecart = (o.z - z) / Math.max(6, v);
+    const but = borne(v * (1 + 0.45 * (ecart - ecartVise(c, i, r, phase, a.victoires))), a.vmin, a.vmax);
+    o.v += (but - o.v) * (1 - Math.exp(-dt * 1.6));
+    o.z = Math.max(50 + i * 7, o.z - o.v * dt);
   });
-  c.place = 1 + c.rivaux.filter((a) => a.z < z).length;
+  c.place = 1 + c.rivaux.filter((o) => o.z < z).length;
   const u = ((c.depart - z) / (c.depart - Z_ARRIVEE)) * PAS;
   while (c.passages.length <= PAS && u >= c.passages.length) c.passages.push(Math.round(c.t * 100) / 100);
 }

@@ -406,7 +406,8 @@ function descendre(st: Station, se: Seance, r: number, dt: number, vz: { v: numb
   const c = e.course;
   if (c && !c.finie) {
     if (e.avalanche?.phase === 'course') c.valide = false;
-    avancerCourse(c, e.z, dt * elan, effortFort(e), st.stats.victoires, (x) => vitesseDescente(e, x));
+    const phase = e.avalanche?.phase === 'course' ? 'avalanche' : effortFort(e) ? 'fort' : e.z < Z_TREMPLIN ? 'final' : 'leger';
+    avancerCourse(c, { z: e.z, v: vz.v, r, phase, victoires: st.stats.victoires, vmin: 5, vmax: e.vitesse * 2.3 }, dt * elan);
     if (e.z <= Z_ARRIVEE) franchir(st, se, c, ev);
   }
 
