@@ -762,9 +762,15 @@
   font: 700 1.5rem / 1 var(--font-display);
 }
 
+/* Quatre bandes : le titre à gauche, le bouton à droite, l'image respire au-dessus */
 @media (orientation: portrait) {
   .worlds {
     flex-direction: column;
+  }
+
+  /* La première bande passe sous la barre du haut */
+  .world:first-child {
+    flex-grow: 1.25;
   }
 
   .world img {
@@ -772,12 +778,50 @@
   }
 
   .world-text {
-    gap: 4px;
-    padding: 56px 16px 14px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 16px;
+    row-gap: 4px;
+    align-items: end;
+    padding: 48px 16px 14px;
+  }
+
+  .world-text strong,
+  .world-text > span:not(.world-play),
+  .world-text em {
+    grid-column: 1;
   }
 
   .world-text strong {
-    font-size: clamp(2.2rem, 10vw, 4.5rem);
+    font-size: clamp(2rem, 9vw, 4.2rem);
+  }
+
+  .world-play {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 760px) {
+  .world-text {
+    padding: 32px 16px 12px;
+    font-size: 0.95rem;
+  }
+
+  .world-text strong {
+    font-size: 1.75rem;
+  }
+}
+
+@media (orientation: landscape) and (max-width: 1100px) {
+  .world-text {
+    padding-inline: 14px;
+    font-size: 0.95rem;
+  }
+
+  .world-text strong {
+    font-size: clamp(1.7rem, 3.5vw, 2.4rem);
   }
 }
 
