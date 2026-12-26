@@ -366,3 +366,21 @@ test('relief : pistes en pente régulière, sans arbre ni croisement, sol identi
     assert.ok(Math.abs(sol.sous(colonnes[i], Z0 + j * PAS) - sol.y[j * (COLS + 1) + i]) < 0.02);
   assert.ok(Math.abs(sol.sous(0, Z_BAS)) < 3);
 });
+
+test("résister à l'avalanche compte pour le classement, même sans sprint final", () => {
+  const place = (r: number) => {
+    const c = C.nouvelleCourse(0, 2700, 2, null);
+    let z = 2700;
+    const dt = 0.1;
+    while (z > C.Z_ARRIVEE) {
+      const phase = z > 2400 ? 'leger' : z > 1000 ? 'avalanche' : 'final';
+      const part = phase === 'avalanche' ? r : 0.5;
+      const v = phase === 'avalanche' ? 17 + 11 * part : 20;
+      z -= v * dt;
+      C.avancerCourse(c, { z, v, r: part, phase, victoires: 0, vmin: 6, vmax: 45 }, dt);
+    }
+    return c.place;
+  };
+  assert.equal(place(0.5), 4);
+  assert.ok(place(1.05) <= 2);
+});

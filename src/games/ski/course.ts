@@ -88,7 +88,8 @@ export function avancerCourse(c: Course, a: Allure, dt: number): void {
   if (c.finie) return;
   const { z, v, r, phase } = a;
   c.t += dt;
-  if (phase === 'fort' && z < 900) {
+  // L'avalanche remplace souvent le dernier sprint : l'effort fourni compte autant
+  if ((phase === 'fort' && z < 900) || phase === 'avalanche') {
     c.sprint[0] += r * dt;
     c.sprint[1] += dt;
   }

@@ -484,8 +484,9 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       else if (e.sprint === 'annonce') grand(d, String(Math.max(0, Math.round((e.z - Z_TREMPLIN - ELAN_SPRINT) / 10) * 10)), 'm', 'avant le sprint');
       else if (e.course) {
         // Face au fantôme s'il existe, sinon face aux rivaux
-        const ec = ecartFantome(e.course, e.z) ?? ecartRivaux(e.course, e.z, vz.v);
-        grand(d, RANGS[e.course.place - 1], '', `${chrono(e.course.t)} · ${ecartTexte(ec)}`);
+        const fantome = ecartFantome(e.course, e.z);
+        const ec = fantome === null ? ecartTexte(ecartRivaux(e.course, e.z, vz.v)) : `record ${ecartTexte(fantome)}`;
+        grand(d, RANGS[e.course.place - 1], '', `${chrono(e.course.t)} · ${ec}`);
       } else grand(d, '', '', `${nb(sol.sous(0, e.z) + 1450)} m`);
     }
   }
