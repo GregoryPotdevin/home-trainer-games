@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { EffortDirector } from '../src/core/effort.ts';
 import type { EffortRequest } from '../src/core/types.ts';
 import * as L from '../src/games/ski/logique.ts';
+import * as C from '../src/games/ski/course.ts';
 import { axePiste, COLS, colonnes, foret, hauteur, PAS, Sol, Z0, Z_BAS } from '../src/games/ski/relief.ts';
 import { Resistance } from '../src/games/ski/resistance.ts';
 import { ecrireStation, lireStation, seanceEnAttente } from '../src/games/ski/sauvegarde.ts';
 import { PROJETS } from '../src/games/ski/station.ts';
 
 /** Joue une séance comme un cycliste sérieux : la consigne en montée, léger en descente, fort quand il faut. */
-function jouer(duree: L.Duree, st = L.stationNeuve(), o: { facteur?: number; max?: number; graine?: number } = {}) {
+function jouer(duree: L.Duree, st = L.stationNeuve(), o: { facteur?: number; doux?: number; fort?: number; max?: number; graine?: number } = {}) {
   const se = L.nouvelleSeance(duree, o.graine ?? 0.1);
   const vz = { v: 0 };
   const ev: (L.Evenement & { t: number })[] = [];
@@ -21,7 +22,7 @@ function jouer(duree: L.Duree, st = L.stationNeuve(), o: { facteur?: number; max
   while (!se.finie && se.t < max) {
     const e = se.etape;
     let r = L.consigne(se);
-    if (e.type === 'descente') r = e.sprint === 'oui' || e.avalanche?.phase === 'course' ? 1.05 : 0.5;
+    if (e.type === 'descente') r = L.effortFort(e) ? (o.fort ?? 1.05) : (o.doux ?? 0.5);
     if (e.type === 'flambeaux') r = 0.4;
     for (const x of L.avancer(st, se, r * (o.facteur ?? 1), 200, 0.1, vz)) ev.push({ ...x, t: se.t });
     if (se.etape !== e || se.finie) {
@@ -62,7 +63,7 @@ test('le premier télésiège est très léger puis durcit en douceur', () => {
   assert.ok(avant <= 0.65);
 });
 
-test('montées en ERG, descentes, sprints et avalanches en pente, menus libres', () => {
+test('montées en ERG, descentes, relances, sprints et avalanches en pente, menus libres', () => {
   const st = L.stationNeuve();
   st.achats = ['sommet2'];
   const se = L.nouvelleSeance(60, 0.1);
@@ -75,7 +76,7 @@ test('montées en ERG, descentes, sprints et avalanches en pente, menus libres',
     assert.equal(d.kind, e.type === 'montee' ? 'erg' : 'slope');
     if (d.kind === 'erg') assert.ok(d.ftpRatio >= 0.35 && d.ftpRatio <= 0.97);
     if (d.kind === 'slope') {
-      const fort = e.avalanche?.phase === 'course' || e.sprint === 'oui';
+      const fort = L.effortFort(e);
       assert.ok(fort ? d.grade >= 3 : d.grade <= 0);
       vus.add(e.avalanche?.phase === 'course' ? 'avalanche' : e.sprint === 'oui' ? 'sprint' : e.type);
     }
@@ -106,8 +107,8 @@ test('les watts règlent la vitesse et la longueur des sauts', () => {
   e.vitesse = 16;
   assert.ok(L.vitesseDescente(e, 1) > 1.4 * L.vitesseDescente(e, 0.5));
   assert.ok(L.vitesseDescente(e, 0.1) > 5, 'on glisse toujours');
-  assert.ok(L.longueurSaut(true, 1.2, false) > 2 * L.longueurSaut(true, 0.6, false));
-  assert.ok(L.longueurSaut(false, 1, false) > L.longueurSaut(false, 0.4, false));
+  assert.ok(L.longueurSaut(true, 1.2) > 2 * L.longueurSaut(true, 0.6));
+  assert.ok(L.longueurSaut(false, 1) > L.longueurSaut(false, 0.4));
 });
 
 test('sprint annoncé avant chaque grand saut, court', () => {
@@ -122,16 +123,94 @@ test('sprint annoncé avant chaque grand saut, court', () => {
   }
 });
 
-test('avalanche : une au plus, annoncée, une minute, et désactivable', () => {
+test('avalanches : annoncées, une minute, espacées d’au moins 25 min, et désactivables', () => {
   const st = () => ({ ...L.stationNeuve(), achats: ['sommet2', 'sommet3'] });
   const { ev } = jouer(90, st(), { graine: 0.1 });
   const t = (k: string) => ev.filter((e) => e.k === k).map((e) => e.t);
-  assert.equal(t('avalanche').length, 1);
-  assert.ok(t('avalanche')[0] - t('annonceAvalanche')[0] >= 13);
-  const d = t('finAvalanche')[0] - t('avalanche')[0];
-  assert.ok(d > 50 && d < 61, `${d} s`);
+  const a = t('avalanche');
+  assert.ok(a.length >= 2 && a.length <= 3, `${a.length} avalanches`);
+  a.forEach((x, i) => {
+    assert.ok(x - t('annonceAvalanche')[i] >= 13);
+    if (i) assert.ok(x - a[i - 1] > 1500);
+    const d = t('finAvalanche')[i] - x;
+    assert.ok(d > 45 && d < 61, `${d} s`);
+  });
   assert.equal(jouer(90, st(), { graine: 0.9 }).ev.some((e) => e.k === 'avalanche'), false);
   assert.equal(jouer(90, { ...st(), avalanche: false }).ev.some((e) => e.k === 'avalanche'), false);
+});
+
+const complete = () => ({ ...L.stationNeuve(), achats: ['sommet2', 'sommet3'], avalanche: false });
+
+test('la descente reste une récupération : relances de moins de 14 s, annoncées, un tiers du temps au plus', () => {
+  const { ev, etapes } = jouer(60, complete());
+  const s = ev.filter((e) => e.k === 'annonceRelance' || e.k === 'relance' || (e.k === 'envol' && !e.grand));
+  let fort = 0;
+  let nb = 0;
+  s.forEach((e, i) => {
+    if (e.k !== 'relance') return;
+    nb++;
+    assert.equal(s[i - 1].k, 'annonceRelance');
+    assert.ok(e.t - s[i - 1].t > 3);
+    assert.equal(s[i + 1].k, 'envol');
+    const d = s[i + 1].t - e.t;
+    assert.ok(d > 4 && d < 14, `relance de ${d.toFixed(1)} s`);
+    fort += d;
+  });
+  assert.ok(nb >= 6, `${nb} relances`);
+  const total = etapes.filter((e) => e.type === 'descente').reduce((x, e) => x + e.duree, 0);
+  assert.ok(fort + 15 * ev.filter((e) => e.k === 'sprint').length < total / 3);
+});
+
+const places = (doux: number, fort: number) => {
+  const p = jouer(90, complete(), { doux, fort }).ev.flatMap((e) => (e.k === 'arrivee' ? [e.place] : []));
+  return p.reduce((a, b) => a + b, 0) / p.length;
+};
+
+test('course : les relances bien poussées gagnent, la récupération tranquille perd des places', () => {
+  const [mou, normal, vif] = [places(0.38, 0.6), places(0.5, 0.95), places(0.6, 1.2)];
+  assert.ok(vif < normal && normal < mou, `${vif} < ${normal} < ${mou}`);
+  assert.ok(vif <= 1.6 && mou > 3.2 && normal > 1.5 && normal < 3.2, `${vif}, ${normal}, ${mou}`);
+});
+
+test('perdre des places ne coûte rien : la dernière place rapporte aussi', () => {
+  const { ev } = jouer(40, L.stationNeuve(), { doux: 0.3, fort: 0.3 });
+  const a = ev.filter((e) => e.k === 'arrivee');
+  assert.ok(a.length >= 3);
+  for (const e of a) assert.ok(e.gain > 0);
+});
+
+test('une montée régulière donne de l’avance au départ', () => {
+  const avance = (secoue: boolean) => {
+    const st = L.stationNeuve();
+    const se = L.nouvelleSeance(40, 0.9);
+    const vz = { v: 0 };
+    for (let i = 0; se.etape.type === 'montee'; i++) L.avancer(st, se, L.consigne(se) * (secoue ? (i % 300 < 150 ? 0.5 : 1.5) : 1), 200, 0.1, vz);
+    return se.etape.course!.avance;
+  };
+  assert.ok(avance(false) > 3.9);
+  assert.ok(avance(true) < 2);
+});
+
+test('fantôme : seul un meilleur temps valide le remplace, et il rejoue ses passages', () => {
+  const st = complete();
+  const un = jouer(20, st, { doux: 0.5 });
+  const [cle, r] = Object.entries(st.records)[0];
+  assert.ok(un.ev.some((e) => e.k === 'arrivee' && e.record && e.ecart === null));
+  const [piste, depart] = cle.split(':').map(Number);
+  assert.equal(depart % 150, 0);
+  const c = C.nouvelleCourse(piste, depart, 0, r);
+  assert.equal(C.zFantome(c), depart);
+  c.t = r.t / 2;
+  const z = C.zFantome(c)!;
+  assert.ok(z < depart && z > C.Z_ARRIVEE);
+  assert.ok(Math.abs(C.ecartFantome(c, z)!) < 0.05);
+  const avant = r.t;
+  jouer(20, st, { doux: 0.4, fort: 0.8 });
+  assert.equal(st.records[cle].t, avant);
+  jouer(20, st, { doux: 0.65, fort: 1.2 });
+  assert.ok(st.records[cle].t < avant);
+  assert.deepEqual(L.migrer(JSON.parse(JSON.stringify(st))).records, JSON.parse(JSON.stringify(st.records)));
+  assert.deepEqual(L.migrer({ records: { '0:1950': { t: 'x' }, pirate: r } }).records, {});
 });
 
 test('progression : du neuf à chaque montée au début, une station complète en 6 à 20 h', () => {

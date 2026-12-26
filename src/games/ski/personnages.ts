@@ -15,9 +15,23 @@ export interface Posture {
   allure: number;
 }
 
-const ROUGE = '#dc3a28';
-const CREME = '#fff1d8';
-const NUIT = '#22304c';
+export interface Tenue {
+  veste: string;
+  bande: string;
+  bas: string;
+  casque: string;
+  echarpe: string;
+  skis: string;
+  /** Combinaison de course : ni sac à dos, ni écharpe qui flotte. */
+  course: boolean;
+}
+export const TENUE_LOISIR: Tenue = { veste: '#dc3a28', bande: '#fff1d8', bas: '#22304c', casque: '#fff1d8', echarpe: '#ffc23d', skis: '#ffc23d', course: false };
+export const TENUE_COURSE: Tenue = { veste: '#e02a1c', bande: '#ffd23d', bas: '#e02a1c', casque: '#ffd23d', echarpe: '#ffd23d', skis: '#fff4de', course: true };
+export const TENUES_RIVAUX: Tenue[] = [
+  { veste: '#1d5fd6', bande: '#e8f2ff', bas: '#1d5fd6', casque: '#e8f2ff', echarpe: '#1d5fd6', skis: '#e8f2ff', course: true },
+  { veste: '#16a06a', bande: '#10241d', bas: '#10241d', casque: '#16a06a', echarpe: '#16a06a', skis: '#c8f04a', course: true },
+  { veste: '#6b2fc4', bande: '#ffb0e0', bas: '#231344', casque: '#ff7ac6', echarpe: '#6b2fc4', skis: '#ff7ac6', course: true },
+];
 const CUISSE = 0.47;
 
 /** Le skieur, tourné vers -z. Origine : le sol, entre les skis. */
@@ -34,7 +48,8 @@ export class Skieur {
   private torcheM: THREE.Mesh;
   private p: Posture = { flex: 0.4, incline: 0, air: 0, assis: false, torche: false, allure: 0 };
 
-  constructor(mat: THREE.Material) {
+  constructor(mat: THREE.Material, tenue: Tenue = TENUE_LOISIR) {
+    const { veste: ROUGE, bande: CREME, bas: NUIT, casque: CASQUE } = tenue;
     const maille = (f: (m: Maille) => void) => {
       const m = new Maille();
       f(m);
@@ -50,13 +65,13 @@ export class Skieur {
         teinte: (y) => (y > 0.02 && y < 0.17 ? CREME : ROUGE),
       });
       m.forme(new THREE.CapsuleGeometry(0.12, 0.3, 4, 10), 0, 0.5, 0, ROUGE, { rz: Math.PI / 2 });
-      m.forme(new THREE.TorusGeometry(0.115, 0.055, 7, 14), 0, 0.64, 0, '#ffc23d', { rx: Math.PI / 2 });
+      m.forme(new THREE.TorusGeometry(0.115, 0.055, 7, 14), 0, 0.64, 0, tenue.echarpe, { rx: Math.PI / 2 });
       // Petit sac à dos
-      m.forme(new THREE.CapsuleGeometry(0.115, 0.17, 4, 10), 0, 0.34, 0.2, '#2f6b6a').boite(0.2, 0.06, 0.06, 0, 0.36, 0.32, CREME);
+      if (!tenue.course) m.forme(new THREE.CapsuleGeometry(0.115, 0.17, 4, 10), 0, 0.34, 0.2, '#2f6b6a').boite(0.2, 0.06, 0.06, 0, 0.36, 0.32, CREME);
     });
     this.bassin.add(this.torse);
     this.tete = maille((m) => {
-      m.boule(0.15, 0, 0.05, 0, '#f0bf98', {}, 16).boule(0.175, 0, 0.09, 0.012, CREME, {}, 18);
+      m.boule(0.15, 0, 0.05, 0, '#f0bf98', {}, 16).boule(0.175, 0, 0.09, 0.012, CASQUE, {}, 18);
       m.forme(new THREE.TorusGeometry(0.168, 0.03, 6, 20), 0, 0.09, 0.01, ROUGE, { ry: Math.PI / 2 });
       m.forme(new THREE.CapsuleGeometry(0.06, 0.15, 4, 10), 0, 0.07, -0.135, '#f28a2e', { rz: Math.PI / 2, lueur: [0.05, 0.02, 0] });
       m.boite(0.35, 0.035, 0.3, 0, 0.075, 0.03, NUIT);
@@ -80,7 +95,7 @@ export class Skieur {
           p.setX(i, p.getX(i) * (0.78 + 0.4 * z * z) * (avant > 0.24 ? 0.45 : 1));
         }
         g.computeVertexNormals();
-        m.forme(g, 0, 0.02, 0, '#ffc23d').boite(0.09, 0.05, 0.36, 0, 0.055, 0, '#30343d').boite(0.05, 0.034, 0.5, 0, 0.023, -0.5, ROUGE);
+        m.forme(g, 0, 0.02, 0, tenue.skis).boite(0.09, 0.05, 0.36, 0, 0.055, 0, '#30343d').boite(0.05, 0.034, 0.5, 0, 0.023, -0.5, ROUGE);
       });
       this.jambes.push({ cuisse, tibia, ski, cote });
       this.corps.add(cuisse, tibia, ski);
@@ -108,7 +123,7 @@ export class Skieur {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage));
     const col = new Float32Array(n * 6);
     const c = new THREE.Color();
-    for (let i = 0; i < n * 2; i++) c.set(i >> 1 > 6 ? ROUGE : '#ffc23d').toArray(col, i * 3);
+    for (let i = 0; i < n * 2; i++) c.set(i >> 1 > 6 ? ROUGE : tenue.echarpe).toArray(col, i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('lueur', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
     const ix: number[] = [];

@@ -102,7 +102,7 @@
 .sk-ecran .sk-fort { width: 100%; }
 .sk-ligne { display: flex; gap: 8px; margin-top: 8px; }
 .sk-ligne button { flex: 1; background: rgba(255, 244, 222, 0.14); }
-.sk-chiffres { display: flex; gap: 22px; margin: 12px 0 14px; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.sk-chiffres { display: flex; flex-wrap: wrap; gap: 10px 22px; white-space: nowrap; margin: 12px 0 14px; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .sk-chiffres strong { display: block; font-size: 1.6rem; font-weight: 700; line-height: 1; color: var(--jaune); }
 
 /* ---------- Plan de la station ---------- */

@@ -7,7 +7,7 @@ Jeux d'arcade et balades zen 3D WebGL (Three.js) contrôlés en temps réel par 
 ### Grands jeux
 - **Voyage interstellaire** (*FTL / Outer Wilds*) : 36 mondes à rejoindre, de 20 minutes à 2 heures. La distance est la durée de la séance : préchauffage, croisière, astéroïdes, hyperespace, corsaires et récupérations. Le jeu pilote la résistance en ERG, et en pente douce pour les sprints. Une balise garde la progression d'un trajet interrompu.
 - **Reverdir le désert** (*zen*) : les watts pompent l'eau et la vie revient, du sable à la forêt. Seuls les watts comptent, la résistance suit de légères pentes.
-- **La station de ski** (*gestion & glisse*) : les watts font tourner le télésiège et construisent la station, puis le skieur redescend dans la poudreuse. Montées soutenues en ERG, descentes légères en pente, sprint annoncé avant le grand saut, avalanche rare et désactivable, retour aux flambeaux. Séance libre ou de 20 à 90 minutes, station gardée d'une séance à l'autre, démo rapide en simulation.
+- **La station de ski** (*gestion & glisse*) : les watts font tourner le télésiège et construisent la station, puis le skieur descend contre trois rivaux et le fantôme de son meilleur temps. Montées soutenues en ERG, descentes légères en pente, relances courtes et sprint toujours annoncés avant les sauts, avalanche désactivable, tour d'honneur aux flambeaux. Séance libre ou de 20 à 90 minutes, station gardée d'une séance à l'autre, démo rapide en simulation.
 - **Trou noir** (*Katamari / incremental*) : un trou noir d'un gramme avale un caillou, une ville, puis l'univers. Résistance pilotée en ERG.
 
 ### Arcade & Sport

@@ -27,7 +27,7 @@ export const FEATURED: FeaturedGame[] = [
   {
     id: 'ski',
     title: 'La station de ski',
-    pitch: 'Monte au télésiège, bâtis ta station, redescends dans la poudreuse.',
+    pitch: 'Monte au télésiège, bâtis ta station, gagne la descente.',
   },
 ];
 

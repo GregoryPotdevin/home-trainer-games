@@ -1,3 +1,4 @@
+import { AVANCE_MAX, avancerCourse, chronoValide, cleCourse, nouvelleCourse, Z_ARRIVEE, type Chrono, type Course } from './course.ts';
 import { axePiste, borne, lisser, mixer, Z_BAS, Z_HAUT } from './relief.ts';
 import { PROJETS, projet, SOMMETS, type Projet } from './station.ts';
 
@@ -10,6 +11,7 @@ export const EFFORT_SKI = {
   /** Pentes des descentes (%). */
   descente: -1,
   sprint: 3,
+  relance: 3,
   avalanche: 3.5,
   flambeaux: -1.5,
   arrivee: -3,
@@ -21,10 +23,17 @@ const FLAMBEAUX = 300;
 /** Part de FTP qui donne la vitesse de croisière en descente. */
 const CROISIERE = 0.5;
 const Z_MINI = 1500;
+/** Les portes de départ sont tous les 150 m : les temps se comparent d'une fois sur l'autre. */
+const ECART_PORTES = 150;
 /** Le grand tremplin, toujours au même endroit : la foule l'attend. */
 export const Z_TREMPLIN = 500;
 export const ELAN_SPRINT = 330;
 export const ANNONCE_SPRINT = 190;
+/** Relance : effort très court avant un saut. */
+export const ELAN_RELANCE = 190;
+export const ANNONCE_RELANCE = 100;
+/** Une avalanche au plus par tranche de 25 min. */
+const ENTRE_AVALANCHES = 1500;
 export const DUREE_AVALANCHE = 60;
 const ANNONCE_AVALANCHE = 14;
 
@@ -36,6 +45,8 @@ export interface Stats {
   record: number;
   avalanches: number;
   gagne: number;
+  courses: number;
+  victoires: number;
 }
 
 export interface Station {
@@ -47,6 +58,8 @@ export interface Station {
   duree: Duree;
   avalanche: boolean;
   stats: Stats;
+  /** Meilleurs temps, par piste et porte de départ. */
+  records: Record<string, Chrono>;
 }
 
 export interface Vol {
@@ -87,6 +100,13 @@ export interface Etape {
   /** Avalanche prévue à cette position, 0 sinon. */
   zAvalanche: number;
   sommeAval: number;
+  course: Course | null;
+  /** Sauts précédés d'une relance. */
+  relances: number[];
+  relance: 'non' | 'annonce' | 'oui';
+  /** Montée : secondes comptées, et secondes tenues près de la consigne. */
+  tCompte: number;
+  tTenu: number;
 }
 
 export interface Seance {
@@ -101,7 +121,10 @@ export interface Seance {
   record: number;
   achats: string[];
   depuisAchat: number;
-  avalancheFaite: boolean;
+  /** Instant de la dernière avalanche, -1 sinon. */
+  tAvalanche: number;
+  courses: number;
+  victoires: number;
   kj: number;
   /** Part de FTP lissée. */
   r: number;
@@ -119,6 +142,10 @@ export type Evenement =
   | { k: 'annonceAvalanche' }
   | { k: 'avalanche' }
   | { k: 'finAvalanche'; reussite: number; gain: number }
+  | { k: 'annonceRelance' }
+  | { k: 'relance' }
+  | { k: 'annonceCourse'; piste: number; record: number }
+  | { k: 'arrivee'; place: number; temps: number; ecart: number | null; record: boolean; gain: number }
   | { k: 'fin' };
 
 export function stationNeuve(): Station {
@@ -129,7 +156,8 @@ export function stationNeuve(): Station {
     choix: '',
     duree: 40,
     avalanche: true,
-    stats: { secondes: 0, seances: 0, montees: 0, denivele: 0, record: 0, avalanches: 0, gagne: 0 },
+    stats: { secondes: 0, seances: 0, montees: 0, denivele: 0, record: 0, avalanches: 0, gagne: 0, courses: 0, victoires: 0 },
+    records: {},
   };
 }
 
@@ -146,6 +174,7 @@ export function migrer(b: unknown): Station {
   if (DUREES.includes(o.duree as Duree)) s.duree = o.duree as Duree;
   s.avalanche = o.avalanche !== false;
   for (const k of Object.keys(s.stats) as (keyof Stats)[]) s.stats[k] = nombre(o.stats?.[k]);
+  for (const [k, c] of Object.entries(o.records ?? {})) if (/^[0-2]:\d{4}$/.test(k) && chronoValide(c)) s.records[k] = { t: c.t, s: c.s };
   return s;
 }
 
@@ -170,6 +199,7 @@ function etapeVide(type: Etape['type'], duree: number, z: number): Etape {
   return {
     type, duree, z, depart: z, t: 0, vitesse: 0, ratio: 0, arrivee: 0, derniere: false, piste: 0, vol: null, tremplins: [],
     sprint: 'non', sommeSprint: 0, tSprint: 0, avalanche: null, zAvalanche: 0, sommeAval: 0,
+    course: null, relances: [], relance: 'non', tCompte: 0, tTenu: 0,
   };
 }
 
@@ -203,11 +233,15 @@ function nouvelleMontee(se: Seance): Etape {
   return e;
 }
 
+export const pisteCourse = (st: Station, numero: number) => {
+  const choix = pistes(st);
+  return choix[Math.max(0, numero - 1) % choix.length];
+};
+
 function nouvelleDescente(st: Station, se: Seance, z: number, flambeaux: boolean): Etape {
   const e = etapeVide(flambeaux ? 'flambeaux' : 'descente', 0, z);
   const demo = se.duree === -1;
-  const choix = pistes(st);
-  e.piste = flambeaux ? 0 : choix[Math.max(0, se.numero - 1) % choix.length];
+  e.piste = flambeaux ? 0 : pisteCourse(st, se.numero);
   const longueur = Math.max(60, z - Z_BAS);
   if (flambeaux) {
     e.duree = demo ? 60 : borne(longueur / 7, 60, FLAMBEAUX);
@@ -218,19 +252,24 @@ function nouvelleDescente(st: Station, se: Seance, z: number, flambeaux: boolean
   e.duree = mixer(142, 188, borne((z - Z_MINI) / 2000, 0, 1)) * (demo ? 0.66 : 1);
   e.vitesse = longueur / e.duree;
   const long = z > 2300;
-  if (st.avalanche && !se.avalancheFaite && long && se.numero >= (demo ? 3 : 2)) {
-    // Rare : au plus une par séance, et pas à toutes les séances
-    if (demo || se.graine < 0.6) e.zAvalanche = z - 230;
+  if (st.avalanche && (se.tAvalanche < 0 || se.t - se.tAvalanche > ENTRE_AVALANCHES) && long && se.numero >= (demo ? 3 : 2)) {
+    // Presque à chaque longue séance, toujours annoncée
+    if (demo || se.graine < 0.85) e.zAvalanche = z - 230;
   }
   for (let q = z - 260; q > Z_TREMPLIN + 700; q -= 400 + ((q * 7) % 90)) if (!e.zAvalanche) e.tremplins.push(Math.round(q));
+  for (const q of e.tremplins)
+    if (q <= z - 330 && q > 1250 && (!e.relances.length || e.relances.at(-1)! - q > 600)) e.relances.push(q);
   e.tremplins.push(Z_TREMPLIN);
+  const m = se.etape;
+  const avance = m?.type === 'montee' && m.tCompte > 5 ? AVANCE_MAX * lisser(0.3, 0.9, m.tTenu / m.tCompte) : 0;
+  e.course = nouvelleCourse(e.piste, z, avance, st.records[cleCourse(e.piste, z)] ?? null);
   return e;
 }
 
 export function nouvelleSeance(duree: Duree, graine = Math.random()): Seance {
   const se: Seance = {
     duree, t: 0, numero: 0, etape: null as unknown as Etape, finie: false, gagne: 0, denivele: 0, sauts: 0, record: 0,
-    achats: [], depuisAchat: 0, avalancheFaite: false, kj: 0, r: 0, graine,
+    achats: [], depuisAchat: 0, tAvalanche: -1, courses: 0, victoires: 0, kj: 0, r: 0, graine,
   };
   se.etape = nouvelleMontee(se);
   return se;
@@ -249,6 +288,9 @@ export function consigne(se: Seance): number {
 
 export type Demande = { kind: 'erg'; ftpRatio: number } | { kind: 'slope'; grade: number } | { kind: 'free' };
 
+/** Vrai pendant un effort fort : relance, sprint ou avalanche. */
+export const effortFort = (e: Etape) => e.sprint === 'oui' || e.relance === 'oui' || e.avalanche?.phase === 'course';
+
 /** Ce que le jeu demande au home trainer. */
 export function demande(se: Seance | null): Demande {
   if (!se || se.finie) return { kind: 'free' };
@@ -260,12 +302,13 @@ export function demande(se: Seance | null): Demande {
   }
   if (e.avalanche?.phase === 'course') return { kind: 'slope', grade: EFFORT_SKI.avalanche };
   if (e.sprint === 'oui') return { kind: 'slope', grade: EFFORT_SKI.sprint };
+  if (e.relance === 'oui') return { kind: 'slope', grade: EFFORT_SKI.relance };
   return { kind: 'slope', grade: EFFORT_SKI.descente };
 }
 
 /** Longueur d'un saut selon les watts. */
-export const longueurSaut = (grand: boolean, r: number, bonus: boolean) =>
-  grand ? (16 + 58 * borne((r - 0.4) / 0.9, 0, 1.15)) * (bonus ? 1.25 : 1) : 9 + 16 * borne(r, 0, 1.3);
+export const longueurSaut = (grand: boolean, r: number, bonus = 0) =>
+  grand ? (16 + 58 * borne((r - 0.4) / 0.9, 0, 1.15)) * (1 + 0.25 * bonus) : (9 + 16 * borne(r, 0, 1.3)) * (1 + 0.1 * bonus);
 
 /** Position latérale du skieur : la piste, plus son slalom. */
 export function abscisse(e: Etape, z: number): number {
@@ -316,10 +359,17 @@ function monter(st: Station, se: Seance, r: number, dt: number, ev: Evenement[])
   const but = SOMMETS[niveauSommet(st)] * (se.numero === 0 && se.duree !== -1 ? 0.88 : 1);
   const allure = borne(r / Math.max(0.2, consigne(se)), 0, 1.2);
   const v = ((but - Z_BAS) / e.duree) * allure;
+  if (e.t > (se.duree === -1 ? 4 : 30) && !e.arrivee) {
+    e.tCompte += dt;
+    if (Math.abs(r / Math.max(0.2, consigne(se)) - 1) < 0.12) e.tTenu += dt;
+  }
   const arret = se.duree === -1 ? 8 : 24;
   if (!e.arrivee && e.t > e.duree - arret) {
-    e.arrivee = borne(e.z + Math.max(v, 3) * arret, Z_MINI, Math.min(Z_HAUT, but * 1.12));
+    const vise = borne(e.z + Math.max(v, 3) * arret, Z_MINI, Math.min(Z_HAUT, but * 1.12));
+    e.arrivee = Math.max(Z_MINI, Math.floor(vise / ECART_PORTES + 0.35) * ECART_PORTES);
     ev.push({ k: 'gare', z: e.arrivee });
+    const piste = pisteCourse(st, se.numero + 1);
+    if (!e.derniere) ev.push({ k: 'annonceCourse', piste, record: st.records[cleCourse(piste, e.arrivee)]?.t ?? 0 });
   }
   let pas = v * dt;
   if (e.arrivee) {
@@ -353,6 +403,12 @@ function descendre(st: Station, se: Seance, r: number, dt: number, vz: { v: numb
   // En l'air, le temps s'étire : on profite de la vue
   const elan = e.vol?.grand ? 0.72 : 1;
   e.z -= vz.v * elan * dt;
+  const c = e.course;
+  if (c && !c.finie) {
+    if (e.avalanche?.phase === 'course') c.valide = false;
+    avancerCourse(c, e.z, dt * elan, effortFort(e), st.stats.victoires, (x) => vitesseDescente(e, x));
+    if (e.z <= Z_ARRIVEE) franchir(st, se, c, ev);
+  }
 
   if (e.vol) {
     e.vol.t += dt / e.vol.duree;
@@ -374,9 +430,10 @@ function descendre(st: Station, se: Seance, r: number, dt: number, vz: { v: numb
       if (avant >= q && e.z < q) {
         const grand = q === Z_TREMPLIN;
         const moy = grand && e.tSprint > 1 ? e.sommeSprint / e.tSprint : r;
-        const longueur = longueurSaut(grand, moy, grand && possede(st, 'snowpark'));
+        const longueur = longueurSaut(grand, moy, (grand && possede(st, 'snowpark') ? 1 : 0) + (possede(st, 'skis') ? 0.4 : 0));
         e.vol = { t: 0, longueur, haut: longueur * (grand ? 0.13 : 0.1), duree: longueur / Math.max(8, vz.v * elan * (grand ? 0.72 : 1)), grand };
         e.sprint = 'non';
+        e.relance = 'non';
         ev.push({ k: 'envol', grand });
       }
     }
@@ -392,6 +449,17 @@ function descendre(st: Station, se: Seance, r: number, dt: number, vz: { v: numb
       } else if (e.sprint !== 'oui' && d <= ELAN_SPRINT) {
         e.sprint = 'oui';
         ev.push({ k: 'sprint' });
+      }
+    }
+    for (const q of e.relances) {
+      const w = e.z - q;
+      if (w <= 0 || w >= ELAN_RELANCE + ANNONCE_RELANCE) continue;
+      if (e.relance === 'non' && w > ELAN_RELANCE) {
+        e.relance = 'annonce';
+        ev.push({ k: 'annonceRelance' });
+      } else if (e.relance !== 'oui' && w <= ELAN_RELANCE) {
+        e.relance = 'oui';
+        ev.push({ k: 'relance' });
       }
     }
     if (e.sprint === 'oui') {
@@ -413,12 +481,30 @@ function descendre(st: Station, se: Seance, r: number, dt: number, vz: { v: numb
   }
 }
 
+/** Passage de la ligne : prime, classement, meilleur temps. */
+function franchir(st: Station, se: Seance, c: Course, ev: Evenement[]): void {
+  c.finie = true;
+  const ecart = c.valide && c.fantome ? c.t - c.fantome.t : null;
+  const record = c.valide && (!c.fantome || c.t < c.fantome.t);
+  while (c.passages.length < 21) c.passages.push(c.t);
+  if (record) st.records[c.cle] = { t: c.t, s: c.passages };
+  const gain = Math.round(([70, 48, 34, 26][c.place - 1] + (record && ecart !== null ? 25 : 0)) * revenu(st) * facteur(se));
+  encaisser(st, se, gain);
+  se.courses++;
+  st.stats.courses++;
+  if (c.place === 1) {
+    se.victoires++;
+    st.stats.victoires++;
+  }
+  ev.push({ k: 'arrivee', place: c.place, temps: c.t, ecart, record, gain });
+}
+
 function avalancher(st: Station, se: Seance, r: number, dt: number, ev: Evenement[]): void {
   const e = se.etape;
   if (e.zAvalanche && e.z < e.zAvalanche && !e.avalanche) {
     e.avalanche = { phase: 'annonce', t: 0, ecart: 120 };
     e.zAvalanche = 0;
-    se.avalancheFaite = true;
+    se.tAvalanche = se.t;
     ev.push({ k: 'annonceAvalanche' });
     return;
   }
@@ -487,7 +573,14 @@ export function rentrer(st: Station, se: Seance): void {
 /** Démo : passe à la suite. */
 export function passer(se: Seance): void {
   const e = se.etape;
-  if (e.type === 'montee') e.t = Math.max(e.t, e.duree - 8.5);
-  else if (e.z > Z_TREMPLIN + 560) e.z = Z_TREMPLIN + 560;
-  else e.z = Math.min(e.z, Z_BAS + 60);
+  if (e.type === 'montee') {
+    e.t = Math.max(e.t, e.duree - 8.5);
+    return;
+  }
+  const z = e.z > Z_TREMPLIN + 560 ? Z_TREMPLIN + 560 : Math.min(e.z, Z_BAS + 90);
+  if (e.course && !e.course.finie) {
+    e.course.valide = false;
+    for (const a of e.course.rivaux) a.z = Math.max(50, a.z - (e.z - z));
+  }
+  e.z = z;
 }

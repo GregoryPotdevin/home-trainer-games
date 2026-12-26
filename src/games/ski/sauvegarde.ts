@@ -5,7 +5,7 @@ export type Terrain = 'reel' | 'sim' | 'demo';
 
 /** Une séance interrompue se reprend pendant ce délai. */
 const REPRISE_MAX = 3 * 3600e3;
-const VERSION_SEANCE = 1;
+const VERSION_SEANCE = 2;
 const memoire = new Map<string, string>();
 /** Vrai si le navigateur refuse de garder les données. */
 export let stockageRefuse = false;

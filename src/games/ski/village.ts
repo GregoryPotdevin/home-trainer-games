@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHAUD, creerHalos, Maille, type Halos } from './formes';
 import type { Lumiere } from './matiere';
-import { alea, amortir, axePiste, IGLOOS, OBSERVATOIRE, PANORAMA, REFUGE, type Sol, X_CABINE } from './relief';
+import { alea, amortir, axePiste, OBSERVATOIRE, PANORAMA, REFUGE, type Sol, X_CABINE } from './relief';
 
 const NEIGE = '#f2f7ff';
 const VITRE = '#27374f';
@@ -112,20 +112,28 @@ const BATIR: Record<string, Constructeur> = {
     });
     return { x, y: y + 5, z, recul: 46, angle: 2.4 };
   },
-  patinoire: (m, sol) => {
-    const x = 66;
-    const z = 4;
-    const y = sol.sous(x, z);
-    m.tube(14, 14, 1.2, x, y - 0.25, z, '#a9dcf0', { lueur: [0.05, 0.12, 0.18] }, 40);
-    for (let i = 0; i < 30; i++) {
-      const a = (i / 30) * 6.283;
-      m.boite(3.2, 0.9, 0.18, x + Math.sin(a) * 14.4, y + 0.7, z + Math.cos(a) * 14.4, i % 2 ? '#e2412e' : '#f6efe2', { ry: a });
-      if (i % 3 === 0) {
-        m.tube(0.06, 0.06, 4.6, x + Math.sin(a) * 14.8, y + 2.3, z + Math.cos(a) * 14.8, '#3a3f49', {}, 5);
-        m.lampe(x + Math.sin(a) * 14.8, y + 4.7, z + Math.cos(a) * 14.8, 4.2, [[1, 0.5, 0.2], [0.5, 0.75, 1], [1, 0.8, 0.4]][(i / 3) % 3] as [number, number, number]);
+  tribunes: (m, sol, r) => {
+    const z = 101;
+    // Une tribune entre chaque arrivée de piste, tournée vers les coureurs
+    for (const [x, sens] of [[-86, 1], [-52, -1], [-19, -1], [35, 1], [68, -1]]) {
+      const y = sol.sous(x, z);
+      for (let k = 0; k < 4; k++) {
+        const px = x - sens * k * 1.5;
+        m.boite(1.5, 1.6 + k * 0.9, 20, px, y - 0.2 + k * 0.45, z, k % 2 ? '#24407c' : '#e9ddc8');
+        for (let i = 0; i < 15; i++) {
+          if (r() < 0.14) continue;
+          const pz = z - 9 + i * 1.3 + r() * 0.4;
+          const c = ['#e2412e', '#ffc23d', '#3f8fc4', '#f4f1ea', '#16a06a', '#ef7f3a'][Math.floor(r() * 6)];
+          const h = y + 0.6 + k * 0.9;
+          m.boite(0.55, 0.85, 0.5, px, h + 0.42, pz, c).boite(0.32, 0.34, 0.32, px, h + 1.02, pz, '#e9b48c').boite(0.38, 0.18, 0.38, px, h + 1.25, pz, c);
+        }
+      }
+      for (const s of [-1, 1]) {
+        m.tube(0.08, 0.08, 8, x - sens * 5.4, y + 4, z + s * 10, '#3a3f49').boite(0.06, 2, 3, x - sens * 5.4, y + 7, z + s * 10 + 1.5, s > 0 ? '#e2412e' : '#ffc23d');
+        m.lampe(x - sens * 5.4, y + 8.1, z + s * 10, 13, [1, 0.88, 0.7]);
       }
     }
-    return { x, y: y + 2, z, recul: 44, angle: 2.5 };
+    return { x: -35, y: sol.sous(-35, z) + 3, z, recul: 44, angle: 4.85 };
   },
   sapin: (m, sol) => {
     const x = 0;
@@ -218,22 +226,20 @@ const BATIR: Record<string, Constructeur> = {
     const x = axePiste(0, 470);
     return { x, y: sol.sous(x, 470) + 5, z: 470, recul: 52, angle: 2.2 };
   },
-  igloos: (m, sol) => {
-    const { x, z } = IGLOOS;
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4;
-      const d = i ? 7 + i * 1.5 : 0;
-      const px = x + Math.cos(a) * d;
-      const pz = z + Math.sin(a) * d;
-      const y = sol.sous(px, pz);
-      m.boule(i ? 3.1 : 4.6, px, y, pz, '#dcebfa', { lueur: [0.5, 0.26, 0.09] }, 14);
-      m.poser(px, y, pz, Math.atan2(-px, 60), () => {
-        const k = i ? 1 : 1.45;
-        m.tube(1.25 * k, 1.25 * k, 3 * k, 0, 0.3, 3 * k, '#e8f3ff', { rx: Math.PI / 2 }, 12).boite(1.3 * k, 1.5 * k, 0.2, 0, 0.7, 4.55 * k, '#ffcf86', { lueur: [2.2, 1.2, 0.45] });
-        m.lampe(0, 1, 5 * k, 6);
-      });
-    }
-    return { x, y: sol.sous(x, z) + 3, z, recul: 42, angle: 2.4 };
+  ecran: (m, sol) => {
+    const x = -8;
+    const z = 74;
+    const y = sol.sous(x, z);
+    m.poser(x, y, z, -0.42, () => {
+      for (const s of [-6, 6]) m.boite(0.6, 9, 0.6, s, 3.5, 0, '#30343d');
+      m.boite(16, 9, 0.8, 0, 10, 0, '#1a1e28').boite(16.4, 0.4, 1.4, 0, 14.6, 0, NEIGE);
+      m.boite(15, 8, 0.1, 0, 10, 0.42, '#2a7de0', { lueur: [0.12, 0.5, 1.15] });
+      // Sur l'image : une montagne, un skieur en l'air
+      m.boite(9, 1.2, 0.1, -3, 7.6, 0.5, '#fff', { rz: 0.35, lueur: [0.8, 0.85, 0.95] }).boite(8, 1, 0.1, 3.8, 7.4, 0.5, '#fff', { rz: -0.3, lueur: [0.8, 0.85, 0.95] });
+      m.boite(0.9, 1.9, 0.1, 1.2, 11.7, 0.52, '#e2412e', { rz: -0.5, lueur: [1.2, 0.2, 0.1] }).boule(0.45, 1.9, 12.9, 0.5, '#ffd23d', { lueur: [1.2, 0.9, 0.2] }).boite(4, 0.26, 0.1, 0.7, 10.4, 0.52, '#ffd23d', { rz: 0.2, lueur: [1.2, 0.9, 0.2] });
+      m.lampe(0, 10, 3, 24, [0.3, 0.6, 1]);
+    });
+    return { x, y: y + 8, z, recul: 44, angle: 0.5 };
   },
   panorama: (m, sol, r) => {
     const { x, z } = PANORAMA;

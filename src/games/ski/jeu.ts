@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { GameBridge, MountedGame } from '../../core/types';
 import { bosse, hauteurBosse } from './balisage';
+import { ecartFantome, RIVAUX, zFantome, Z_ARRIVEE } from './course';
 import {
-  abscisse, avancer, consigne, demande, DUREE_AVALANCHE, DUREES, ELAN_SPRINT, heure, niveauSommet, nouvelleSeance,
+  abscisse, avancer, consigne, demande, DUREE_AVALANCHE, DUREES, effortFort, ELAN_RELANCE, ELAN_SPRINT, heure, niveauSommet, nouvelleSeance,
   passer, possede, prochain, propositions, rentrer, stationNeuve, Z_TREMPLIN, type Evenement, type Seance, type Station,
 } from './logique';
 import { amortir, axePiste, borne, lisser, mixer, Sol } from './relief';
@@ -16,6 +17,10 @@ import { NOMS_PISTES, NOMS_SOMMETS, PROJETS, SOMMETS } from './station';
 
 const nb = (v: number) => Math.round(v).toLocaleString('fr-FR');
 const horloge = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+const chrono = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')},${Math.floor((s * 10) % 10)}`;
+const ecartTexte = (s: number) => `${s < 0 ? '−' : '+'}${Math.abs(s).toFixed(1).replace('.', ',')} s`;
+const RANGS = ['1er', '2e', '3e', '4e'];
 
 /** Réglages d'essai, lus dans l'adresse : ?ski_achats=8&ski_saut=400&ski_heure=0.9&ski_qualite=3&ski_plan=2 */
 function lireEssai() {
@@ -102,6 +107,9 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
   let pylone = 0;
   let retourAvalanche = 0;
   let feu = 0;
+  let place = 0;
+  let tTete = 0;
+  let resultat: { titre: string; mot: string } | null = null;
   let coupe = true;
   const P = new THREE.Vector3();
   const avantP = new THREE.Vector3();
@@ -137,6 +145,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     switch (e.k) {
       case 'etape':
         chantier = null;
+        place = 0;
         coupe = e.type === 'montee';
         if (coupe) voile.style.opacity = '1';
         R?.vie.preparer(se.etape);
@@ -144,14 +153,17 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
         if (e.type === 'montee') {
           tVue = 0;
           vue = 0;
-          if (e.derniere) dire('Dernière montée', 'Après, on rentre aux flambeaux.', 5);
+          if (resultat) dire(resultat.titre, resultat.mot, 6, true);
+          else if (e.derniere) dire('Dernière montée', 'Après, on rentre aux flambeaux.', 5);
           else dire('On remonte', `Direction ${NOMS_SOMMETS[niveauSommet(st)]}.`, 4);
+          resultat = null;
         } else if (e.type === 'flambeaux') {
           son.cloche();
-          dire('Descente aux flambeaux', 'Tout doux, jusqu’au village.', 6);
+          dire('Tour d’honneur', 'Aux flambeaux, tout doux, jusqu’au village.', 6);
         } else {
-          son.carillon();
-          dire(`Piste des ${NOMS_PISTES[se.etape.piste]}`, 'Jambes légères. Tes watts donnent la vitesse.', 4.5);
+          son.depart();
+          const a = se.etape.course?.avance ?? 0;
+          dire('Partez !', a >= 1 ? `Montée régulière : ${Math.round(a)} s d’avance.` : `Piste des ${NOMS_PISTES[se.etape.piste]}.`, 3.5, true);
         }
         sauver();
         break;
@@ -159,6 +171,13 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
         R?.lignes.gare(e.z);
         break;
       case 'achat':
+        if (e.projet.id === 'skis') {
+          equiper();
+          son.carillon(true);
+          dire(e.projet.nom, e.projet.mot, 5.2);
+          sauver();
+          break;
+        }
         chantier = { id: e.projet.id, t: 0 };
         voile.style.opacity = '1';
         coupe = true;
@@ -167,6 +186,22 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
         son.carillon(true);
         dire(e.projet.nom, e.projet.mot, 5.2);
         sauver();
+        break;
+      case 'annonceCourse':
+        dire(`Course : piste des ${NOMS_PISTES[e.piste]}`, e.record ? `Ton meilleur temps : ${chrono(e.record)}. Le fantôme bleu, c’est toi.` : `Contre ${RIVAUX.join(', ').replace(/, ([^,]*)$/, ' et $1')}.`, 8);
+        break;
+      case 'annonceRelance':
+        dire('Relance bientôt', 'Quelques secondes, avant le saut.', 3);
+        break;
+      case 'relance':
+        son.compte(true);
+        dire('Relance !', '', 2.5, true);
+        break;
+      case 'arrivee':
+        resultat = { titre: `${RANGS[e.place - 1]} en ${chrono(e.temps)}`, mot: e.record ? (e.ecart === null ? 'Premier temps enregistré ici.' : `Record battu : ${ecartTexte(e.ecart)}`) : e.ecart !== null ? `À ${ecartTexte(e.ecart).slice(1)} de ton record. ${nb(e.gain)} €.` : `${nb(e.gain)} € de prime.` };
+        dire(resultat.titre, resultat.mot, 6, true);
+        son.carillon(e.place === 1 || e.record);
+        if (e.place === 1) for (let i = 0; i < 4; i++) R?.vie.fusee(P.x - 30 + i * 20, P.y + 34 + (i % 2) * 14, 20 - i * 9);
         break;
       case 'annonceSprint':
         dire('Sprint bientôt', 'Le grand tremplin approche.', 5);
@@ -196,7 +231,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       }
       case 'annonceAvalanche':
         son.compte(false);
-        dire('Ça craque là-haut', 'Avalanche dans un instant : prépare-toi à pousser une minute.', 9);
+        dire('Ça craque là-haut', 'Avalanche dans un instant : une minute à pousser.', 9);
         break;
       case 'avalanche':
         son.compte(true);
@@ -219,6 +254,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     const f = SOMMETS[niveauSommet(st)] + 160;
     if (!se?.etape.arrivee) R.lignes.regler(f, possede(st, 'cabine'));
     else R.lignes.regler(se.etape.arrivee, possede(st, 'cabine'));
+    R.habiller(possede(st, 'skis'));
     R.vie.ouvrir([true, possede(st, 'piste1'), possede(st, 'piste2')]);
   };
 
@@ -251,7 +287,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       <p class="sk-note">${
         st.achats.length
           ? `${st.achats.length} ouvertures sur ${PROJETS.length}. ${p ? `Prochain chantier : ${p.nom}.` : 'Tout est construit, et c’est chez toi.'}`
-          : 'Pédale pour faire tourner le télésiège, puis redescends dans la poudreuse.'
+          : 'Pédale pour faire tourner le télésiège, puis redescends à fond contre trois rivaux.'
       }${terrain === 'sim' ? ' Simulateur : station d’essai.' : ''}</p>
       <div class="sk-durees" role="group" aria-label="Durée de la séance">${DUREES.map(
         (d) => `<button type="button" data-d="${d}" aria-pressed="${st.duree === d}">${d ? `${d}${d === 20 ? ' min' : ''}` : 'Libre'}</button>`,
@@ -279,8 +315,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     }
     if (essai.saut) for (let t = 0; t < essai.saut && !se.finie; t += 0.1) {
       const a = se.etape;
-      const fort = a.sprint === 'oui' || a.avalanche?.phase === 'course';
-      avancer(st, se, a.type === 'montee' ? consigne(se) : fort ? 1.05 : 0.55, 200, 0.1, vz);
+      avancer(st, se, a.type === 'montee' ? consigne(se) : effortFort(a) ? 1.05 : 0.55, 200, 0.1, vz);
     }
     mode = 'jeu';
     vz.v = se.etape.type === 'montee' ? 0 : se.etape.vitesse;
@@ -288,6 +323,8 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     tArret = 0;
     vue = essai.plan ?? 0;
     tVue = 0;
+    resultat = null;
+    place = se.etape.course?.place ?? 0;
     coupe = true;
     voile.style.opacity = '1';
     ecran.hidden = plan.hidden = true;
@@ -316,10 +353,11 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     voile.style.opacity = '1';
     const b = se;
     ecran.innerHTML = `
-      <h2>Belle journée</h2>
+      <h2>${b.victoires ? (b.victoires > 1 ? `${b.victoires} victoires` : 'Victoire !') : 'Belle journée'}</h2>
       <ul class="sk-chiffres">
         <li><strong>${b.t < 60 ? `${Math.round(b.t)} s` : `${Math.round(b.t / 60)} min`}</strong>de pédalage</li>
         <li><strong>${nb(b.denivele)} m</strong>de montée</li>
+        ${b.courses ? `<li><strong>${b.courses}</strong>${b.courses > 1 ? 'courses' : 'course'}</li>` : ''}
         ${b.record ? `<li><strong>${Math.round(b.record)} m</strong>meilleur saut</li>` : ''}
       </ul>
       <p class="sk-note">${
@@ -345,9 +383,9 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       <ul class="sk-faits">${PROJETS.map((x) => `<li${possede(st, x.id) ? '' : ' class="sk-reste"'}>${x.nom}</li>`).join('')}</ul>
       <h3>Depuis le début</h3>
       <ul class="sk-chiffres"><li><strong>${(s.secondes / 3600).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} h</strong>de pédalage</li>
-        <li><strong>${nb(s.denivele)} m</strong>de montée</li><li><strong>${Math.round(s.record)} m</strong>record de saut</li></ul>
+        <li><strong>${nb(s.denivele)} m</strong>de montée</li><li><strong>${Math.round(s.record)} m</strong>record de saut</li><li><strong>${s.victoires} / ${s.courses}</strong>courses gagnées</li></ul>
       <h3>Réglage</h3>
-      <label class="sk-inter"><input type="checkbox" id="sk-aval" ${st.avalanche ? 'checked' : ''}> Avalanches (rares, une minute d’effort fort)</label>
+      <label class="sk-inter"><input type="checkbox" id="sk-aval" ${st.avalanche ? 'checked' : ''}> Avalanches (toujours annoncées, une minute d’effort fort)</label>
     </div>`;
     plan.hidden = false;
   }
@@ -423,6 +461,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     but.textContent = p ? p.nom : 'Station complète';
     (jauge.firstElementChild as HTMLElement).style.transform = `scaleX(${p ? borne(st.argent / p.cout, 0, 1) : 1})`;
     const [g, d] = [$('.sk-g'), $('.sk-d')];
+    const metres = (l: number[]) => Math.round(Math.max(0, e.z - (l.find((q) => q < e.z) ?? e.z)) / 10) * 10;
     const grand = (o: HTMLElement, v: string, u: string, s: string) => {
       const f = o.firstElementChild as HTMLElement;
       const cle = v + u;
@@ -440,8 +479,13 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       const a = e.avalanche;
       if (a?.phase === 'course') grand(d, horloge(DUREE_AVALANCHE - a.t), '', 'à tenir');
       else if (e.sprint === 'oui') grand(d, String(Math.max(0, Math.round((e.z - Z_TREMPLIN) / 10) * 10)), 'm', 'avant le saut');
+      else if (e.relance === 'oui') grand(d, String(metres(e.relances)), 'm', 'avant le saut');
+      else if (e.relance === 'annonce') grand(d, String(Math.max(0, metres(e.relances) - ELAN_RELANCE)), 'm', 'avant la relance');
       else if (e.sprint === 'annonce') grand(d, String(Math.max(0, Math.round((e.z - Z_TREMPLIN - ELAN_SPRINT) / 10) * 10)), 'm', 'avant le sprint');
-      else grand(d, '', '', `${nb(sol.sous(0, e.z) + 1450)} m`);
+      else if (e.course) {
+        const ec = ecartFantome(e.course, e.z);
+        grand(d, RANGS[e.course.place - 1], '', ec === null ? chrono(e.course.t) : `${chrono(e.course.t)} · ${ecartTexte(ec)}`);
+      } else grand(d, '', '', `${nb(sol.sous(0, e.z) + 1450)} m`);
     }
   }
 
@@ -477,13 +521,13 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     const vol = e.vol?.grand ? Math.sin(Math.PI * e.vol.t) : 0;
     const q = Math.min(1.5, allure);
     const D = (portrait ? 6.6 : 5.6) - 1.1 * q + vol * 1.2 + (devant ? 1.3 : 0);
-    const H = 2.15 - 0.55 * q - vol * 0.5;
+    const H = 1.75 - 0.6 * q - vol * 0.5;
     const sens = devant ? 1 : -1;
     const ang = capX + (devant ? 0.32 : 0) + vol * 0.42;
     const pente = (sol.sous(P.x, P.z - 8) - sol.sous(P.x, P.z + 8)) / 16;
     const ry = se!.etape.vol ? P.y : sol.sous(P.x, P.z);
     camVers.set(P.x + Math.sin(ang) * D * sens * 1.0, 0, P.z - Math.cos(ang) * D * sens);
-    camVers.y = Math.max(ry + H + pente * D * 0.86, sol.sous(camVers.x, camVers.z) + (devant ? 1.1 : 0.95));
+    camVers.y = Math.max(ry + H + pente * D * 0.86, sol.sous(camVers.x, camVers.z) + (devant ? 1.1 : 0.8));
     viseVers.set(P.x + Math.sin(capX) * (devant ? 0 : 7), P.y + 0.85 + (devant ? 0.75 : pente * 6.4), P.z - Math.cos(capX) * (devant ? 0 : 7));
     if (coupe) {
       cam.copy(camVers);
@@ -500,7 +544,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
     const s = 0.012 * q * q + secousse * 0.12 + (a?.phase === 'course' ? 0.03 * (1 - a.ecart / 90) : 0);
     cam.x += Math.sin(temps * 47) * s;
     cam.y += Math.sin(temps * 61 + 1) * s;
-    fov = amortir(fov, (portrait ? 66 : 54) + (portrait ? 21 : 27) * Math.min(1.35, allure), coupe ? 100 : 2.2, dt);
+    fov = amortir(fov, (portrait ? 66 : 54) + (portrait ? 24 : 31) * Math.min(1.35, allure), coupe ? 100 : 2.2, dt);
   }
   function cadrerChantier(dt: number) {
     const c = chantier!;
@@ -602,6 +646,22 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
         if (reste <= 3 && reste !== dernierBip) son.compte(false);
         dernierBip = reste;
       }
+      // Compte à rebours du portillon, en haut du télésiège
+      if (e.type === 'montee' && e.arrivee && !e.derniere) {
+        const reste = Math.ceil((e.arrivee - e.z) / Math.max(1.5, e.vitesse));
+        if (reste <= 3 && reste !== dernierBip && elan > 0.5) son.compte(false);
+        dernierBip = reste;
+      }
+      const c = e.course;
+      tTete = Math.max(0, tTete - dt);
+      if (c && !c.finie && c.t > 6) {
+        if (place && c.place < place) son.compte(false);
+        if (place > 1 && c.place === 1 && tTete <= 0 && !effortFort(e) && e.sprint === 'non' && e.relance === 'non' && !e.avalanche) {
+          tTete = 25;
+          dire('En tête !', '', 2.5, true);
+        }
+        place = c.place;
+      }
     }
     resistance.demander(mode === 'jeu' ? demande(se) : { kind: 'free' }, bridge.getProfile().effortScale);
 
@@ -681,6 +741,7 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       vent.set(0, 0, 0);
       allure = 0;
     }
+    placerRivaux(dt, e);
     r.skieur.racine.updateMatrixWorld(true);
     r.skieur.etoffe.visible = !!e;
     if (e) r.skieur.flotter(Math.min(dt, 0.05), vent, temps);
@@ -757,9 +818,72 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       {
         allure: e?.type === 'montee' ? 0.12 : allure, carre: e?.type === 'descente' ? borne(Math.abs(P.x - axePiste(e.piste, P.z)) / 9, 0, 1) : 0.2,
         telesiege: e?.type === 'montee' ? elan : 0, avalanche: a ? (a.phase === 'course' ? 1 - a.ecart / 130 : 0.4) : 0, nuit, air: !!e?.vol,
+        foule: e?.type === 'descente' ? Math.max(1 - Math.abs(e.z - Z_TREMPLIN) / 130, 1 - Math.abs(e.z - Z_ARRIVEE - 20) / 190, 0) * (possede(st, 'tribunes') ? 1 : 0.6) : 0,
+        tension: elan * (e?.type === 'descente' ? 0.55 + 0.45 * (effortFort(e) ? 1 : 0) : e?.type === 'montee' && e.arrivee && !e.derniere ? 0.4 : 0),
       },
       dt,
     );
+  }
+
+  /** Rivaux et fantôme : sur les sièges voisins en montée, dans la pente en descente. */
+  const COULOIRS = [-4.3, 4.1, -2.4];
+  function placerRivaux(dt: number, e: Seance['etape'] | null) {
+    const r = R!;
+    const c = e?.course;
+    r.fantome.visible = false;
+    r.rivaux.forEach((s, i) => {
+      const o = s.racine;
+      if (e?.type === 'montee' && !e.derniere) {
+        // Un à côté de nous, un devant, un derrière
+        const z = e.z + [0, 30, -30][i];
+        o.visible = z > 45;
+        if (!o.visible) return;
+        o.position.set(X_SIEGE + (i === 1 ? -0.45 : 0.55), r.lignes.assise(z) - 0.45, z);
+        o.rotation.set(0, Math.PI, Math.sin(temps * 0.9 + z * 1.7) * 0.02);
+        s.animer(dt, { flex: 0, incline: 0, air: 0, assis: true, torche: false, allure: 0 }, temps + i * 7);
+        return;
+      }
+      const a = c?.rivaux[i];
+      o.visible = !!a && e!.type === 'descente' && Math.abs(a.z - e!.z) < 190;
+      if (!o.visible || !a || !e) return;
+      const place = (z: number) => {
+        let l = COULOIRS[i];
+        for (const q of e.tremplins) l *= mixer(0.62, 1, lisser(10, 60, Math.abs(z - q + 10)));
+        return abscisse(e, z + (i - 1) * 7) + l;
+      };
+      let x = place(a.z);
+      // Il s'écarte pour nous dépasser : jamais l'un dans l'autre
+      const pres = 1 - lisser(2.5, 9, Math.abs(a.z - e.z));
+      const ecart = x - P.x;
+      if (Math.abs(ecart) < 2.3) x += (ecart < 0 ? -1 : 1) * (2.3 - Math.abs(ecart)) * pres;
+      let y = sol.sous(x, a.z) + bosse(e, a.z);
+      let air = 0;
+      for (const q of e.tremplins) {
+        const g = q === Z_TREMPLIN;
+        const u = (q - a.z) / (g ? 42 : 16);
+        if (u > 0 && u < 1) {
+          y += hauteurBosse(g) * (1 - u) + 4 * (g ? 5.4 : 1.6) * u * (1 - u);
+          air = g ? 1 : 0.55;
+        }
+      }
+      const dx = (place(a.z - 2) - place(a.z + 2)) / 4;
+      const ax = ((place(a.z - 4) - 2 * place(a.z) + place(a.z + 4)) / 16) * a.v * a.v;
+      const pente = (sol.sous(x, a.z - 2.4) - sol.sous(x, a.z + 2.4)) / 4.8;
+      o.position.set(x, y, a.z);
+      o.rotation.set(Math.atan(pente), Math.atan(-dx) * 1.15, 0, 'YXZ');
+      s.animer(dt, { flex: 0.55 + 0.3 * Math.min(1, a.v / 22), incline: borne(-Math.atan(ax / 9.8) * 0.9, -0.95, 0.95), air, assis: false, torche: false, allure: a.v / 16 }, temps + i * 3);
+      if (!air && a.v > 6 && elan > 0.3 && Math.abs(a.z - cam.z) < 60 && Math.random() < dt * 34) {
+        const k = ax > 0 ? -1 : 1;
+        r.poudre.jeter(x + k * 0.3, y + 0.1, a.z + 0.8, k * (2 + Math.random() * 3), 1 + Math.random() * 2.2, -a.v * 0.35, 0.8 + Math.random() * 0.5, 0.25, 1.7, 0.5);
+      }
+    });
+    const zf = c && !c.finie && e?.type === 'descente' ? zFantome(c) : null;
+    if (zf === null || !e || !c || c.t < 0.5 || Math.abs(zf - e.z) > 190) return;
+    const x = abscisse(e, zf) + 1.6;
+    r.fantome.visible = true;
+    r.fantome.position.set(x, sol.sous(x, zf) + bosse(e, zf), zf);
+    r.fantome.rotation.set(Math.atan((sol.sous(x, zf - 2) - sol.sous(x, zf + 2)) / 4), Math.atan(-(abscisse(e, zf - 2) - abscisse(e, zf + 2)) / 4), 0, 'YXZ');
+    (r.fantome.material as THREE.MeshBasicMaterial).opacity = 0.7 * lisser(1.5, 7, Math.abs(zf - e.z) + 1.5);
   }
 
   /** Gerbes de poudreuse, du côté extérieur du virage. */

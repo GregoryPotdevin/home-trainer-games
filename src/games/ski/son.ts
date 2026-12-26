@@ -12,6 +12,10 @@ export interface Ambiance {
   avalanche: number;
   nuit: number;
   air: boolean;
+  /** Public, 0 à 1. */
+  foule: number;
+  /** Battement de course, 0 à 1. */
+  tension: number;
 }
 
 export class Son {
@@ -20,6 +24,9 @@ export class Son {
   private echo!: GainNode;
   private lits: Record<string, Lit> = {};
   private tNote = 2;
+  private tPouls = 0;
+  private temps = 0;
+  private tCloche = 0;
   private actif: () => boolean;
 
   constructor(actif: () => boolean) {
@@ -64,7 +71,7 @@ export class Son {
       };
       this.lits = {
         vent: lit('bandpass', 420, 0.7), siffle: lit('bandpass', 1500, 5), neige: lit('bandpass', 2600, 0.5),
-        cable: lit('lowpass', 120, 3), gronde: lit('lowpass', 90, 0.8),
+        cable: lit('lowpass', 120, 3), gronde: lit('lowpass', 90, 0.8), foule: lit('bandpass', 900, 0.9),
       };
       const d = c.createDelay(1.5);
       d.delayTime.value = 0.41;
@@ -102,7 +109,21 @@ export class Son {
     g('neige', a.air ? 0 : (0.03 + 0.16 * a.carre) * Math.min(1, v * 1.4), 1900 + 1700 * a.carre, 0.05);
     g('cable', 0.22 * a.telesiege, 95 + 26 * a.telesiege, 0.4);
     g('gronde', 0.95 * a.avalanche, 70 + 60 * a.avalanche, 0.5);
-    this.tNote -= dt;
+    g('foule', a.foule * (0.2 + 0.07 * Math.sin(t * 5.3) + 0.05 * Math.sin(t * 8.9)), 800 + 260 * Math.sin(t * 1.3), 0.25);
+    this.tCloche -= dt * a.foule;
+    if (a.foule > 0.1 && this.tCloche < 0) {
+      this.tCloche = 0.1 + Math.random() * 0.25;
+      this.note([1046, 1244, 932][Math.floor(Math.random() * 3)], 0.02 * a.foule, 0.35, 0.003);
+    }
+    // Pouls de course : grosse caisse, basse, et contretemps quand ça va vite
+    this.tPouls -= dt;
+    if (a.tension > 0.05 && this.tPouls < 0) {
+      this.tPouls = 0.42 - 0.1 * a.tension;
+      this.temps++;
+      if (this.temps % 2) this.note(52, 0.2 * a.tension, 0.28, 0.003);
+      else this.note([98, 98, 116.5, 87.3][(this.temps >> 3) % 4], 0.055 * a.tension, 0.34, 0.004);
+    }
+    this.tNote -= dt * (1 - a.tension);
     if (this.tNote < 0) {
       this.tNote = 2.6 + Math.random() * 4;
       const G = a.nuit > 0.6 ? [196, 233.1, 293.7, 349.2, 392] : [196, 246.9, 293.7, 329.6, 392, 493.9];
@@ -131,6 +152,11 @@ export class Son {
 
   carillon(grand = false): void {
     (grand ? [392, 493.9, 587.3, 784, 987.8] : [493.9, 587.3, 784]).forEach((f, i) => this.note(f, 0.075, grand ? 2.6 : 1.7, 0.005, i * 0.13));
+  }
+  /** Portillon de départ : trois bips courts, un long. */
+  depart(): void {
+    this.note(1174.7, 0.11, 1.1, 0.003);
+    this.note(587.3, 0.08, 0.9, 0.003);
   }
   cloche(): void {
     for (let i = 0; i < 3; i++) this.note(220, 0.09, 4.5, 0.004, i * 1.5);

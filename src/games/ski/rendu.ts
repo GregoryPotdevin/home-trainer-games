@@ -4,7 +4,7 @@ import { creerCiel, type Ciel } from './ciel';
 import { creerLumiere, matiereObjets, type Lumiere } from './matiere';
 import { creerMontagne, type Montagne } from './montagne';
 import { Bouffees, Flocons, Traces } from './neige';
-import { Skieur } from './personnages';
+import { silhouette, Skieur, TENUE_COURSE, TENUES_RIVAUX } from './personnages';
 import { borne, Sol } from './relief';
 import { creerRemontees, type Remontees } from './remontees';
 import { creerVillage, type Village } from './village';
@@ -26,7 +26,11 @@ export interface Rendu {
   village: Village;
   lignes: Remontees;
   vie: Vie;
+  /** Notre skieur, dans sa tenue du moment. */
   skieur: Skieur;
+  habiller: (course: boolean) => void;
+  rivaux: Skieur[];
+  fantome: THREE.Mesh;
   flocons: Flocons;
   poudre: Bouffees;
   traces: Traces;
@@ -72,11 +76,16 @@ export async function creerRendu(hote: HTMLElement, sol: Sol, force: number | nu
   const village = creerVillage(lumiere, sol, mat);
   const lignes = creerRemontees(sol, mat);
   const vie = new Vie(sol, mat, lumiere);
-  const skieur = new Skieur(mat);
+  const loisir = new Skieur(mat);
+  const coureur = new Skieur(mat, TENUE_COURSE);
+  coureur.racine.visible = coureur.etoffe.visible = false;
+  const rivaux = TENUES_RIVAUX.map((t) => new Skieur(mat, t));
+  const fantome = new THREE.Mesh(silhouette('skieur'), new THREE.MeshBasicMaterial({ color: '#12a8ff', transparent: true, opacity: 0.7, depthWrite: false }));
+  fantome.visible = false;
   const flocons = new Flocons(620);
   const poudre = new Bouffees(lumiere, 620);
   const traces = new Traces();
-  scene.add(ciel.groupe, montagne.groupe, village.groupe, lignes.groupe, vie.groupe, skieur.racine, skieur.etoffe, flocons.mesh, poudre.points, traces.mesh);
+  scene.add(ciel.groupe, montagne.groupe, village.groupe, lignes.groupe, vie.groupe, loisir.racine, loisir.etoffe, coureur.racine, coureur.etoffe, ...rivaux.map((r) => r.racine), fantome, flocons.mesh, poudre.points, traces.mesh);
 
   const s = ciel.soleil;
   s.castShadow = true;
@@ -130,8 +139,15 @@ export async function creerRendu(hote: HTMLElement, sol: Sol, force: number | nu
   };
 
   const dir = new THREE.Vector3();
-  return {
-    camera, lumiere, ciel, montagne, village, lignes, vie, skieur, flocons, poudre, traces, taille,
+  const rendu: Rendu = {
+    skieur: loisir,
+    habiller: (course) => {
+      rendu.skieur = course ? coureur : loisir;
+      loisir.racine.visible = !course;
+      coureur.racine.visible = course;
+      loisir.etoffe.visible = coureur.etoffe.visible = false;
+    },
+    rivaux, fantome, camera, lumiere, ciel, montagne, village, lignes, vie, flocons, poudre, traces, taille,
     soleilSur: (foyer, rayon) => {
       const c = s.shadow.camera;
       if (c.right !== rayon) {
@@ -182,5 +198,6 @@ export async function creerRendu(hote: HTMLElement, sol: Sol, force: number | nu
       jeter();
     },
   };
+  return rendu;
 }
 

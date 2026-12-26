@@ -243,8 +243,19 @@ export class Vie {
     if (this.skieurs.instanceColor) this.skieurs.instanceColor.needsUpdate = false;
 
     const proche = foyer < 700;
-    this.pietons.count = proche ? Math.min(60, Math.round(6 + o.nb * 1.3)) : 0;
-    if (proche) {
+    // En course, la foule se serre au grand tremplin, puis à l'arrivée
+    const course = e?.type === 'descente' && e.z < 1000 ? (e.z > Z_TREMPLIN - 70 ? Z_TREMPLIN - 6 : 112) : 0;
+    this.pietons.count = course ? 60 : proche ? Math.min(60, Math.round(6 + o.nb * 1.3)) : 0;
+    if (course) {
+      for (let i = 0; i < 60; i++) {
+        const w = this.marcheurs[i];
+        const s = i % 2 ? 1 : -1;
+        const z = course + ((i >> 1) - 10) * 2.6 + w.v;
+        const x = axePiste(o.piste, z) + s * (9.6 + w.r * 0.13);
+        poser(this.pietons, i, x, this.sol.sous(x, z) + Math.abs(Math.sin(t * 7 + w.ph)) * 0.38, z, 0, s > 0 ? -1.2 : 1.2, Math.sin(t * 7 + w.ph) * 0.1);
+      }
+      this.pietons.instanceMatrix.needsUpdate = true;
+    } else if (proche) {
       for (let i = 0; i < this.pietons.count; i++) {
         const w = this.marcheurs[i];
         const a = w.ph + t * w.v * 0.25;
@@ -260,7 +271,7 @@ export class Vie {
     if (base !== null)
       for (let j = -11; j <= 11; j++) {
         const a = base + j * 30;
-        if (!j || a < 45) continue;
+        if (Math.abs(j) < 2 || a < 45) continue; // les sièges voisins sont ceux des rivaux
         for (const s of [-0.55, 0.55]) {
           if (((j * 7 + (s > 0 ? 3 : 0)) % 5 + 5) % 5 < (o.nb > 20 ? 1 : 3)) continue;
           poser(this.passagers, k++, X_SIEGE + s, o.lignes.assise(a), a, 0, 0);
