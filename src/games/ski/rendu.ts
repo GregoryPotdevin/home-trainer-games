@@ -40,9 +40,19 @@ export interface Rendu {
   dispose: () => void;
 }
 
+/** Rendu filmique, un peu plus contrasté et coloré. La fonction « Custom » de three est vide : aucun autre jeu ne s'en sert. */
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+    vec3 c = ACESFilmicToneMapping( color );
+    c = max( vec3( 0.0 ), mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, 1.14 ) );
+    return clamp( mix( c, c * c * ( 3.0 - 2.0 * c ), 0.3 ), 0.0, 1.0 );
+  }`,
+);
+
 export async function creerRendu(hote: HTMLElement, sol: Sol, force: number | null, avance: (p: number) => void, annule: () => boolean): Promise<Rendu | null> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.CustomToneMapping;
   renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
