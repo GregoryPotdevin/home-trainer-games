@@ -18,7 +18,8 @@ export type GameId =
   | 'pedaltris'
   | 'interstellaire'
   | 'desert'
-  | 'trounoir';
+  | 'trounoir'
+  | 'ski';
 
 export type ResistanceMode = 'fixed' | 'dynamic';
 

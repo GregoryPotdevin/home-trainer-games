@@ -24,6 +24,11 @@ export const FEATURED: FeaturedGame[] = [
     title: 'Trou noir',
     pitch: "Avale un caillou, une ville, puis l'univers.",
   },
+  {
+    id: 'ski',
+    title: 'La station de ski',
+    pitch: 'Monte au télésiège, bâtis ta station, redescends dans la poudreuse.',
+  },
 ];
 
 export const FEATURED_IDS: ReadonlySet<GameId> = new Set(FEATURED.map((g) => g.id));

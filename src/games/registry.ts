@@ -8,6 +8,7 @@ import { interstellaireGame } from './interstellaire';
 import { pedalTrisGame } from './pedaltris';
 import { relicRunGame } from './relicrun';
 import { santaRushGame } from './santarush';
+import { skiGame } from './ski';
 import { skyCourierGame } from './skycourier';
 import { starwattGame } from './starwatt';
 import { synthpedalGame } from './synthpedal';
@@ -20,6 +21,7 @@ export const GAMES: GameModule[] = [
   trouNoirGame,
   interstellaireGame,
   desertGame,
+  skiGame,
   aeroglideGame,
   wattbreakerGame,
   hypertubeGame,
