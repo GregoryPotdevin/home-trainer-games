@@ -86,6 +86,12 @@ export function ecartFantome(c: Course, z: number): number | null {
   return c.t - mixer(s[k], s[k + 1], u - k);
 }
 
+/** Écart en secondes avec le premier ; devant, avec le deuxième (négatif). */
+export function ecartRivaux(c: Course, z: number, v: number): number {
+  const m = Math.min(...c.rivaux.map((a) => a.z));
+  return borne((z - m) / Math.max(6, v), -99, 99);
+}
+
 export function chronoValide(x: unknown): x is Chrono {
   const c = x as Chrono;
   return !!c && Number.isFinite(c.t) && c.t > 20 && Array.isArray(c.s) && c.s.length === PAS + 1 && c.s.every((v, i) => Number.isFinite(v) && (!i || v >= c.s[i - 1]));

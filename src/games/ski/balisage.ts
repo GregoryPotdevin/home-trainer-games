@@ -30,6 +30,7 @@ export class Vie {
   private fanions: THREE.InstancedMesh;
   private portes: THREE.InstancedMesh[] = [];
   private arches: THREE.Mesh[] = [];
+  private portillon: THREE.Mesh;
   private rampes: THREE.Mesh | null = null;
   private skieurs: THREE.InstancedMesh;
   private pietons: THREE.InstancedMesh;
@@ -90,6 +91,15 @@ export class Vie {
       const t = 0.24 + i * 0.443;
       a.forme(new THREE.CylinderGeometry(0.79, 0.79, 0.9, 10), Math.cos(t) * 8.4, Math.sin(t) * 8.4, 0, '#fff1d8', { rz: t, lueur: [0.5, 0.42, 0.3] });
     }
+    const d = new Maille();
+    for (const s of [-1, 1]) d.boite(0.7, 6.4, 0.7, s * 7.6, 2.6, 0, '#20232c').boite(0.5, 1.1, 2.4, s * 6.9, 0.4, 2.4, '#e2412e');
+    d.boite(16, 1.9, 0.6, 0, 6.2, 0, '#e2412e', { lueur: [0.3, 0.05, 0.03] }).boite(16.2, 0.25, 0.9, 0, 7.25, 0, '#f2f7ff');
+    // Damier, des deux côtés
+    for (let i = 0; i < 24; i++) d.boite(0.6, 0.6, 0.7, -6.9 + i * 0.6, i % 2 ? 6.5 : 5.9, 0, '#fff4de', { lueur: [0.4, 0.36, 0.28] });
+    this.portillon = new THREE.Mesh(d.geometrie(), mat);
+    this.portillon.castShadow = true;
+    this.portillon.visible = false;
+    this.groupe.add(this.portillon);
     const g = a.geometrie();
     for (let i = 0; i < 2; i++) {
       const o = new THREE.Mesh(g, mat);
@@ -120,6 +130,12 @@ export class Vie {
     };
     arche(this.arches[0], Z_TREMPLIN + ELAN_SPRINT);
     arche(this.arches[1], 92);
+    this.portillon.visible = !!e?.course;
+    if (e?.course) {
+      const z = e.depart - 13;
+      const x = abscisse(e, z);
+      this.portillon.position.set(x, this.sol.sous(x, z), z);
+    }
     // Portes de slalom au creux de chaque virage : elles passent tout près de la caméra
     const nbP = [0, 0];
     if (e && e.type === 'descente')

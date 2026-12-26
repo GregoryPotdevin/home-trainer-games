@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GameBridge, MountedGame } from '../../core/types';
 import { bosse, hauteurBosse } from './balisage';
-import { ecartFantome, RIVAUX, zFantome, Z_ARRIVEE } from './course';
+import { ecartFantome, ecartRivaux, RIVAUX, zFantome, Z_ARRIVEE } from './course';
 import {
   abscisse, avancer, consigne, demande, DUREE_AVALANCHE, DUREES, effortFort, ELAN_RELANCE, ELAN_SPRINT, heure, niveauSommet, nouvelleSeance,
   passer, possede, prochain, propositions, rentrer, stationNeuve, Z_TREMPLIN, type Evenement, type Seance, type Station,
@@ -483,8 +483,9 @@ export function monterSki(hote: HTMLElement, bridge: GameBridge): MountedGame {
       else if (e.relance === 'annonce') grand(d, String(Math.max(0, metres(e.relances) - ELAN_RELANCE)), 'm', 'avant la relance');
       else if (e.sprint === 'annonce') grand(d, String(Math.max(0, Math.round((e.z - Z_TREMPLIN - ELAN_SPRINT) / 10) * 10)), 'm', 'avant le sprint');
       else if (e.course) {
-        const ec = ecartFantome(e.course, e.z);
-        grand(d, RANGS[e.course.place - 1], '', ec === null ? chrono(e.course.t) : `${chrono(e.course.t)} · ${ecartTexte(ec)}`);
+        // Face au fantôme s'il existe, sinon face aux rivaux
+        const ec = ecartFantome(e.course, e.z) ?? ecartRivaux(e.course, e.z, vz.v);
+        grand(d, RANGS[e.course.place - 1], '', `${chrono(e.course.t)} · ${ecartTexte(ec)}`);
       } else grand(d, '', '', `${nb(sol.sous(0, e.z) + 1450)} m`);
     }
   }
